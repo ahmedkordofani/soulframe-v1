@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 // V5.4.4: These secondary pages are loaded on demand.
 // Shared UI and data are passed in as props to avoid importing App.jsx back into this module.
@@ -11,7 +11,7 @@ function ShareSoulFramePanel({ Panel, Button, publicShareLinks, buildShareLinksT
       await navigator.clipboard.writeText(buildShareLinksText());
       setCopyStatus("Copied");
       window.setTimeout(() => setCopyStatus("Copy Links"), 1500);
-    } catch (error) {
+    } catch {
       setCopyStatus("Copy failed");
       window.setTimeout(() => setCopyStatus("Copy Links"), 1500);
     }
@@ -86,7 +86,7 @@ function AboutSoulFramePanel({ Panel, Button, buildProductSummaryText, downloadT
       await navigator.clipboard.writeText(buildProductSummaryText());
       setCopyStatus("Copied");
       window.setTimeout(() => setCopyStatus("Copy Product Summary"), 1500);
-    } catch (error) {
+    } catch {
       setCopyStatus("Copy failed");
       window.setTimeout(() => setCopyStatus("Copy Product Summary"), 1500);
     }

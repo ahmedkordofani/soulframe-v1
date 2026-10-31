@@ -151,7 +151,7 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis) {
       textureStability: getTextureStabilityLabel(textureMovement),
     });
     audioContext.close();
-  } catch (error) {
+  } catch {
     setAnalysis({ status: "Unavailable" });
   }
 }

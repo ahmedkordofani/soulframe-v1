@@ -15,8 +15,10 @@ import { V53BeforeAfterCaseStudy } from "./report/BeforeAfterCaseStudy";
 import { V53ClientDeliveryExperience } from "./report/ClientDeliveryExperience";
 import { V53ReportSharingExportHandoff } from "./report/ReportSharingExportHandoff";
 import { V54ReportWorkspaceCleanup } from "./report/ReportWorkspaceCleanup";
-import { V54OutputWorkspaceCleanup, getV54OutputEvidenceStatus } from "./output/OutputWorkspace";
-import { V54AdvancedWorkspaceCleanup, ADVANCED_SECTIONS } from "./advanced/AdvancedWorkspace";
+import { V54OutputWorkspaceCleanup } from "./output/OutputWorkspace";
+import { getV54OutputEvidenceStatus } from "./output/outputEvidenceStatus.js";
+import { V54AdvancedWorkspaceCleanup } from "./advanced/AdvancedWorkspace";
+import { ADVANCED_SECTIONS } from "./advanced/advancedSections.js";
 import {
   clampScore,
   getScoreLabel,
@@ -46,10 +48,6 @@ import {
   buildAudioFactRows,
   buildAudioFactsSentence,
   buildArtifactClueSentence,
-  parseDbValue,
-  getRiskRank,
-  getDynamicsRank,
-  getComparisonLabel,
   buildBeforeAfterComparison,
   getBeforeAfterImprovementScore,
   getBeforeAfterImprovementLabel,
@@ -68,12 +66,6 @@ import {
 } from "./session/sessionStorage";
 import { useProjectSessions } from "./session/useProjectSessions";
 import {
-  normalizeV42Text,
-  detectV42GenreFocus,
-  detectV42ReportPath,
-  buildV42SuggestedEditOrder,
-  estimateV42RevisionDifficulty,
-  buildV42ToneOptions,
   buildV42ReportContext,
   buildV42SmarterReportText,
   buildV42GenreRecommendationProfile,
@@ -690,7 +682,7 @@ function downloadTextFile(fileName, content) {
     document.body.removeChild(link);
     window.URL.revokeObjectURL(url);
     return true;
-  } catch (error) {
+  } catch {
     return false;
   }
 }
@@ -1084,7 +1076,7 @@ function WaveformPreview({ src, label }) {
         context.stroke();
         setStatus("Waveform ready");
         audioContext.close();
-      } catch (error) {
+      } catch {
         if (!cancelled) setStatus("Waveform unavailable for this file");
       }
     }
@@ -5350,6 +5342,7 @@ function buildV53ClientDeliveryExperienceText(projectSession = defaultProjectSes
   const newline = String.fromCharCode(10);
   const delivery = buildV53ClientDeliveryExperience(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
+
   return [
     "SOULFRAME V5.3 CLIENT DELIVERY EXPERIENCE",
     "",
@@ -5383,7 +5376,7 @@ function buildV53ReportSharingExportHandoff(projectSession = defaultProjectSessi
   const cleanReport = buildV53CleanReportPreview(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const exportPack = buildV53DownloadableReportExport(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const sharePack = buildV53ShareableReportDirection(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
-  const delivery = buildV53ClientDeliveryExperience(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
+
 
   const features = [
     {
@@ -5905,7 +5898,7 @@ function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewM
       await navigator.clipboard.writeText(buildClientActionPlanText(projectSession || defaultProjectSession, activeAnalysis));
       setCopyActionStatus("Copied");
       window.setTimeout(() => setCopyActionStatus("Copy Client Plan"), 1500);
-    } catch (error) {
+    } catch {
       setCopyActionStatus("Copy failed");
       window.setTimeout(() => setCopyActionStatus("Copy Client Plan"), 1500);
     }
@@ -6034,7 +6027,7 @@ function SessionSummaryCard({ projectSession, draftAnalysis, humanizedAnalysis, 
       await navigator.clipboard.writeText(buildSessionSummaryText(projectSession, draftAnalysis, humanizedAnalysis, reviewMode, selectedPreset));
       setCopyStatus("Copied");
       window.setTimeout(() => setCopyStatus("Copy Summary"), 1500);
-    } catch (error) {
+    } catch {
       setCopyStatus("Copy failed");
       window.setTimeout(() => setCopyStatus("Copy Summary"), 1500);
     }
@@ -6094,7 +6087,7 @@ function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humaniz
       await navigator.clipboard.writeText(buildRevisionChecklistText(projectSession, report, activeAnalysis, reviewMode));
       setCopyStatus("Copied");
       window.setTimeout(() => setCopyStatus("Copy Revision Checklist"), 1500);
-    } catch (error) {
+    } catch {
       setCopyStatus("Copy failed");
       window.setTimeout(() => setCopyStatus("Copy Revision Checklist"), 1500);
     }
@@ -6149,7 +6142,7 @@ function DeliveryChecklist({ draftAnalysis, humanizedAnalysis, reviewMode, proje
       await navigator.clipboard.writeText(checklistText);
       setCopyStatus("Copied");
       window.setTimeout(() => setCopyStatus("Copy Checklist"), 1500);
-    } catch (error) {
+    } catch {
       setCopyStatus("Copy failed");
       window.setTimeout(() => setCopyStatus("Copy Checklist"), 1500);
     }
@@ -6196,7 +6189,23 @@ function DeliveryChecklist({ draftAnalysis, humanizedAnalysis, reviewMode, proje
 function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, selectedPreset }) {
   const scoreLabel = useMemo(() => getScoreLabel(report.score), [report.score]);
   const audioContext = useMemo(() => ({ draftMetadata: draftAudioMetadata, humanizedMetadata: humanizedAudioMetadata, draftAnalysis: draftAudioAnalysis, humanizedAnalysis: humanizedAudioAnalysis }), [draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis]);
-  const [clientUpdate, setClientUpdate] = useState(() => buildClientUpdate(report, "balanced", projectSession, audioContext));
+  const [clientUpdateDraft, setClientUpdateDraft] = useState(() => ({
+    report,
+    projectSession,
+    audioContext,
+    text: buildClientUpdate(report, "balanced", projectSession, audioContext),
+  }));
+  const clientUpdate = clientUpdateDraft.report === report &&
+    clientUpdateDraft.projectSession === projectSession &&
+    clientUpdateDraft.audioContext === audioContext
+      ? clientUpdateDraft.text
+      : buildClientUpdate(report, "balanced", projectSession, audioContext);
+  const setClientUpdate = (text) => setClientUpdateDraft({
+    report,
+    projectSession,
+    audioContext,
+    text,
+  });
   const [copyStatus, setCopyStatus] = useState("Copy Full Report");
   const [downloadStatus, setDownloadStatus] = useState("Download Report");
   const [clientCopyStatus, setClientCopyStatus] = useState("Copy Client Update");
@@ -6204,7 +6213,7 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
   const [clientSummaryStatus, setClientSummaryStatus] = useState("Copy Client-Safe Summary");
   const [reportTone, setReportTone] = useState("producer");
 
-  useEffect(() => { setClientUpdate(buildClientUpdate(report, "balanced", projectSession, audioContext)); }, [report, projectSession, audioContext]);
+
 
   async function handleCopyFullReport() {
     const reportText = buildFullReportText({ report, reviewMode, projectSession, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, clientUpdate, reportTone });
@@ -6212,7 +6221,7 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       await navigator.clipboard.writeText(reportText);
       setCopyStatus("Copied");
       window.setTimeout(() => setCopyStatus("Copy Full Report"), 1500);
-    } catch (error) {
+    } catch {
       setCopyStatus("Copy failed");
       window.setTimeout(() => setCopyStatus("Copy Full Report"), 1500);
     }
@@ -6232,7 +6241,7 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       await navigator.clipboard.writeText(clientUpdate);
       setClientCopyStatus("Copied");
       window.setTimeout(() => setClientCopyStatus("Copy Client Update"), 1500);
-    } catch (error) {
+    } catch {
       setClientCopyStatus("Copy failed");
       window.setTimeout(() => setClientCopyStatus("Copy Client Update"), 1500);
     }
@@ -6253,7 +6262,7 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       await navigator.clipboard.writeText(summaryText);
       setClientSummaryStatus("Copied");
       window.setTimeout(() => setClientSummaryStatus("Copy Client-Safe Summary"), 1500);
-    } catch (error) {
+    } catch {
       setClientSummaryStatus("Copy failed");
       window.setTimeout(() => setClientSummaryStatus("Copy Client-Safe Summary"), 1500);
     }

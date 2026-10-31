@@ -12,7 +12,7 @@ export function loadSavedSession() {
   try {
     const saved = window.localStorage.getItem("soulframe-project-session");
     return saved ? { ...defaultProjectSession, ...JSON.parse(saved) } : defaultProjectSession;
-  } catch (error) {
+  } catch {
     return defaultProjectSession;
   }
 }
@@ -20,7 +20,7 @@ export function loadSavedSetting(key, fallback) {
   if (typeof window === "undefined") return fallback;
   try {
     return window.localStorage.getItem(key) || fallback;
-  } catch (error) {
+  } catch {
     return fallback;
   }
 }
@@ -28,7 +28,7 @@ export function saveSetting(key, value) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(key, value);
-  } catch (error) {
+  } catch {
     // Ignore local storage failures so the app keeps working.
   }
 }
@@ -38,7 +38,7 @@ export function loadSavedProjects() {
     const saved = window.localStorage.getItem("soulframe-saved-projects");
     const parsed = saved ? JSON.parse(saved) : [];
     return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
+  } catch {
     return [];
   }
 }
@@ -46,7 +46,7 @@ export function saveSavedProjects(projects) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem("soulframe-saved-projects", JSON.stringify(projects));
-  } catch (error) {
+  } catch {
     // Ignore local storage failures so the app keeps working.
   }
 }
@@ -83,7 +83,7 @@ export function parseSavedProjectsBackup(text) {
       return [];
     }
     return parsed.projects;
-  } catch (error) {
+  } catch {
     return [];
   }
 }

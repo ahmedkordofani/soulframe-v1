@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 export function V53ReportSharingExportHandoff({ handoff, handoffText, setActiveTab }) {
   const [copied, setCopied] = useState(false);

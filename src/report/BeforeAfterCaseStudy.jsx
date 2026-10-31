@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 
 function MetricCard({ label, before, after }) {
   return (
