@@ -214,14 +214,14 @@ export function V51ProductWorkspace({
       <V52PublicBetaWorkflowPreview preview={workflowPreview} setActiveTab={setActiveTab} />
 
       <ShellPanel
-        title="V5.1 Dashboard Layout Shell"
-        subtitle="A real dashboard-first workspace, now modularized for the V5.3 report-sharing phase."
-        action={<div className="rounded-2xl border border-zinc-800 bg-black px-4 py-3 text-sm text-zinc-300">V5.3.1: <span className="font-semibold text-zinc-100">Modular Workspace</span></div>}
+        title="Music Review Workspace"
+        subtitle="Navigate your music review from the original draft to a clear report and client handoff."
+        action={<div className="rounded-2xl border border-zinc-800 bg-black px-4 py-3 text-sm text-zinc-300">Guided <span className="font-semibold text-zinc-100">Review</span></div>}
       >
         <div className="rounded-3xl border border-zinc-800 bg-black p-5">
-          <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Product Shift</p>
-          <h3 className="mt-3 text-2xl font-semibold text-zinc-100">{shell.productShift}</h3>
-          <p className="mt-3 text-sm leading-6 text-zinc-400">{shell.layoutRule}</p>
+          <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Review Journey</p>
+          <h3 className="mt-3 text-2xl font-semibold text-zinc-100">Organise your draft, inspect audio checks, and prepare an informed report.</h3>
+          <p className="mt-3 text-sm leading-6 text-zinc-400">Focus on the review first. Open deeper tools only when you need them.</p>
         </div>
 
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-5">
