@@ -1,3 +1,7 @@
+export function getWorkspaceAvailabilityLabel(tab) {
+  if (tab.id === "report" || tab.id === "output") return "Available";
+  return tab.ready ? "Ready" : "Waiting";
+}
 export function getWorkspaceProgressState(tab, activeTab, reviewMode, draftAnalysis, humanizedAnalysis) {
   const isCurrent = tab.id === activeTab;
   const completed =
@@ -7,7 +11,7 @@ export function getWorkspaceProgressState(tab, activeTab, reviewMode, draftAnaly
   const optional = tab.id === "advanced";
 
   return {
-    status: isCurrent ? "Current" : completed ? "Audio checked" : optional ? "Optional" : tab.ready ? "Ready" : "Waiting",
+    status: isCurrent ? "Current" : completed ? "Audio checked" : optional ? "Optional" : getWorkspaceAvailabilityLabel(tab),
     isCurrent,
     completed,
     optional,

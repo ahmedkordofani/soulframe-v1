@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getWorkspaceProgressState } from "../src/product/workspaceProgress.js";
+import { getWorkspaceProgressState, getWorkspaceAvailabilityLabel } from "../src/product/workspaceProgress.js";
 
 const progress = (id, activeTab, mode, draft = null, edit = null, ready = false) =>
   getWorkspaceProgressState({ id, ready }, activeTab, mode, draft, edit);
@@ -40,11 +40,25 @@ test("Report and Output are not completed by navigation", () => {
   for (const id of ["report", "output"]) {
     const result = progress(id, "output", "draft", analyzed);
     assert.equal(result.completed, false);
-    assert.equal(result.status, id === "output" ? "Current" : "Waiting");
+    assert.equal(result.status, id === "output" ? "Current" : "Available");
   }
 
   assert.equal(
     progress("advanced", "dashboard", "draft").status,
     "Optional"
   );
+});
+test("Report and Output remain available without claiming completed analysis", () => {
+  for (const id of ["report", "output"]) {
+    for (const ready of [true, false]) {
+      assert.equal(getWorkspaceAvailabilityLabel({ id, ready }), "Available");
+      assert.equal(
+        getWorkspaceProgressState({ id, ready }, "dashboard", "draft", null, null).status,
+        "Available"
+      );
+    }
+  }
+
+  assert.equal(getWorkspaceAvailabilityLabel({ id: "analyze", ready: false }), "Waiting");
+  assert.equal(getWorkspaceAvailabilityLabel({ id: "dashboard", ready: true }), "Ready");
 });

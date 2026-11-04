@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getWorkspaceAvailabilityLabel } from "./workspaceProgress.js";
 
 export function V52PublicBetaPresentationHero({ hero, setActiveTab }) {
   return (
@@ -231,7 +232,7 @@ export function V51ProductWorkspace({
               onClick={() => setActiveTab(tab.id)}
               className={`rounded-3xl border p-4 text-left transition ${activeTab === tab.id ? "border-white bg-white text-black" : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-900"}`}
             >
-              <p className="text-xs uppercase tracking-[0.22em] opacity-70">{tab.ready ? "Ready" : "Waiting"}</p>
+              <p className="text-xs uppercase tracking-[0.22em] opacity-70">{getWorkspaceAvailabilityLabel(tab)}</p>
               <h3 className="mt-2 font-semibold">{tab.label}</h3>
               <p className={`mt-2 text-xs leading-5 ${activeTab === tab.id ? "text-zinc-700" : "text-zinc-500"}`}>{tab.purpose}</p>
             </button>
