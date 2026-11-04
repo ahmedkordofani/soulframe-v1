@@ -10,6 +10,7 @@ import {
   V52PublicBetaValueStrip,
   V52PublicBetaWorkflowPreview,
 } from "./product/ProductWorkspace";
+import { getWorkspaceProgressState } from "./product/workspaceProgress.js";
 import { V53CleanReportPreview } from "./report/CleanReportPreview";
 import { V53BeforeAfterCaseStudy } from "./report/BeforeAfterCaseStudy";
 import { V53ClientDeliveryExperience } from "./report/ClientDeliveryExperience";
@@ -96,11 +97,11 @@ const SecondaryViews = React.lazy(() => import("./views/SecondaryViews"));
 const ClassicDemo = React.lazy(() => import("./demo/ClassicDemo"));
 
 const analysisSteps = [
-  "Uploading audio files",
-  "Scanning vocal realism and synthetic artifacts",
-  "Checking instrumental texture and audio stability",
-  "Reviewing arrangement flow and emotional movement",
-  "Generating SoulFrame report",
+  "Loading illustrative review data",
+  "Preparing sample artifact guidance",
+  "Introducing audio health indicators",
+  "Outlining producer listening priorities",
+  "Preparing the report preview",
 ];
 
 const makeIssue = (id, time, title, severity, category, note, fix) => ({ id, time, title, severity, category, note, fix });
@@ -4100,21 +4101,11 @@ function V51FocusedAdvancedWorkspacePanel({ projectSession, reviewMode, draftAna
 
 function buildV51WorkspaceProgressRailState(activeTab = "dashboard", projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
   const shell = buildV51DashboardShellState(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
-  const orderedTabs = shell.tabs.map((tab, index) => {
-    const isCurrent = tab.id === activeTab;
-    const activeIndex = shell.tabs.findIndex((item) => item.id === activeTab);
-    const completed = activeIndex > index && tab.id !== "advanced";
-    const optional = tab.id === "advanced";
-
-    return {
-      ...tab,
-      index,
-      status: isCurrent ? "Current" : completed ? "Complete" : optional ? "Optional" : tab.ready ? "Ready" : "Waiting",
-      isCurrent,
-      completed,
-      optional,
-    };
-  });
+  const orderedTabs = shell.tabs.map((tab, index) => ({
+    ...tab,
+    index,
+    ...getWorkspaceProgressState(tab, activeTab, reviewMode, draftAnalysis, humanizedAnalysis),
+  }));
 
   const activeIndex = Math.max(0, shell.tabs.findIndex((tab) => tab.id === activeTab));
   const previousTab = activeIndex > 0 ? shell.tabs[activeIndex - 1] : null;
@@ -6358,7 +6349,7 @@ function buildProductSummaryText() {
 }
 
 function AnalysisProgress({ activeStep }) {
-  return <Card className="lg:col-span-2"><CardContent className="p-6"><h2 className="text-2xl font-semibold">SoulFrame is listening</h2><div className="mt-6 space-y-4">{analysisSteps.map((step, index) => <div key={step} className="rounded-2xl border border-zinc-800 bg-black p-4"><p className="font-semibold text-zinc-100">{index < activeStep ? "✓" : index + 1}. {step}</p></div>)}</div></CardContent></Card>;
+  return <Card className="lg:col-span-2"><CardContent className="p-6"><h2 className="text-2xl font-semibold">Preparing a review preview</h2><p className="mt-2 text-sm text-zinc-400">This progress sequence is illustrative. Uploaded audio is checked separately in your browser.</p><div className="mt-6 space-y-4">{analysisSteps.map((step, index) => <div key={step} className="rounded-2xl border border-zinc-800 bg-black p-4"><p className="font-semibold text-zinc-100">{index < activeStep ? "✓" : index + 1}. {step}</p></div>)}</div></CardContent></Card>;
 }
 
 function ReviewSetupPanel({ reviewMode, setReviewMode, draftFile, humanizedFile, draftAudioUrl, humanizedAudioUrl, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, handleDraftFileChange, handleHumanizedFileChange, selectedPreset, setSelectedPreset, handleRunAnalysis, testsPassed }) {

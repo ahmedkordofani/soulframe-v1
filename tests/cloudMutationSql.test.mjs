@@ -91,7 +91,9 @@ test('successful update returns an explicit vetted 15-column project projection'
   assert.doesNotMatch(migration, /\b(?:to_jsonb|row_to_json)\s*\(\s*v_row\s*\)/i);
   const start = migration.indexOf("'project', pg_catalog.jsonb_build_object(");
   assert.ok(start !== -1, 'Expected explicit project projection in update RPC');
-  const projection = migration.slice(start, migration.indexOf('\n      )\n    );', start));
+  const closing = /\r?\n[ \t]*\)[ \t]*[,;]?[ \t]*(?:\r?\n|$)/.exec(migration.slice(start));
+  assert.ok(closing, 'Expected closing boundary for project projection');
+  const projection = migration.slice(start, start + closing.index);
   const columns = [
     'id', 'owner_id', 'project_name', 'client_name', 'track_type', 'ai_tool',
     'current_stage', 'main_concern', 'client_goal', 'producer_notes',
