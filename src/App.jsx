@@ -1,3 +1,4 @@
+import { isReportAnalysisComplete, getReportComparisonEvidenceNote } from "./report/reportReadiness.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BackendStatus } from "./api/BackendStatus";
 import { ApiProjectManager } from "./api/ApiProjectManager";
@@ -4994,7 +4995,7 @@ function buildV53ProductWorkspaceModuleText() {
 
 
 function buildV53CleanReportPreview(projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
-  const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
+  const analysisComplete = isReportAnalysisComplete(reviewMode, draftAnalysis, humanizedAnalysis);
   const composer = buildV42SmartReportComposer(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const qualityGate = buildV42ReportQualityGate(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const control = buildV42ReportControlCenter(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
@@ -5019,11 +5020,13 @@ function buildV53CleanReportPreview(projectSession = defaultProjectSession, revi
     beforeAfterLine: beforeAfter.clientSafeLine,
     showComparison: reviewMode === "compare",
     nextMove: control.nextMove,
-    clientNextStep: qualityGate.score >= 80
-      ? "The track is ready for a final human read-through before the next client-facing delivery step."
+    clientNextStep: !analysisComplete
+      ? "Audio review is pending. Use this as a report-preparation preview, not as approval for client delivery."
+      : qualityGate.score >= 80
+      ? "Review the audio and approve the report yourself before any client-facing delivery."
       : "The next revision will focus on the clearest humanization priorities before the track is treated as final.",
     recommendedOutput: control.recommendedOutput,
-    generatedStatus: activeAnalysis && activeAnalysis.status === "Ready"
+    generatedStatus: analysisComplete
       ? "Analysis-backed preview"
       : "Preview awaiting audio analysis",
   };
@@ -5060,8 +5063,10 @@ function buildV53CleanReportPreviewText(projectSession = defaultProjectSession, 
     clientMode ? "NEXT STEP" : "PRODUCER NEXT MOVE",
     clientMode ? report.clientNextStep : report.nextMove,
     "",
-    `Report quality: ${report.qualityScore}/100 · ${report.qualityLabel}`,
+    `Report preparation checklist: ${report.qualityScore}/100 · ${report.qualityLabel}`,
     `Recommended output: ${report.recommendedOutput}`,
+    `Audio status: ${report.generatedStatus}`,
+    "The report-preparation score does not measure audio quality or indicate producer approval.",
     "",
     "SoulFrame supports the review process. Final musical judgement and client communication remain human-led.",
   ].join(newline);
@@ -5482,6 +5487,7 @@ function buildV54ReportWorkspaceCleanup(projectSession = defaultProjectSession, 
     canContinueToOutput: focused.canContinueToOutput,
     qualityScore: quality.score,
     qualityLabel: quality.label,
+    comparisonEvidenceNote: getReportComparisonEvidenceNote(reviewMode, draftAnalysis, humanizedAnalysis),
     showComparison: reviewMode === "compare" && Boolean(draftReady && humanizedReady),
     visiblePriority: "Clean report preview first, before/after evidence only when available, detailed report tools collapsed by default.",
     preservedTools: [

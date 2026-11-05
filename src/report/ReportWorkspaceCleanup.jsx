@@ -36,16 +36,17 @@ export function V54ReportWorkspaceCleanup({
           </article>
 
           <article className="rounded-3xl border border-zinc-800 bg-zinc-950 p-5">
-            <p className="text-xs uppercase tracking-[0.22em] text-zinc-600">Report Quality</p>
+            <p className="text-xs uppercase tracking-[0.22em] text-zinc-600">Report Preparation</p>
             <p className="mt-3 text-lg font-semibold text-zinc-100">{summary.qualityScore}/100</p>
             <p className="mt-2 text-xs leading-5 text-zinc-500">{summary.qualityLabel}</p>
+            <p className="mt-2 text-xs leading-5 text-zinc-500">This is a report-preparation checklist score, not a measure of audio quality or producer approval.</p>
           </article>
 
           <article className="rounded-3xl border border-zinc-800 bg-zinc-950 p-5">
             <p className="text-xs uppercase tracking-[0.22em] text-zinc-600">Recommended Output</p>
             <p className="mt-3 text-lg font-semibold text-zinc-100">{summary.recommendedOutput}</p>
             <p className="mt-2 text-xs leading-5 text-zinc-500">
-              {summary.showComparison ? "Before / After evidence is available in this report." : "Single-draft report path."}
+              {summary.comparisonEvidenceNote}
             </p>
           </article>
         </div>

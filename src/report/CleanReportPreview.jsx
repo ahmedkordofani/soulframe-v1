@@ -209,8 +209,9 @@ export function V53CleanReportPreview({
               <p className="mt-1 text-sm font-semibold text-zinc-200">{report.reportPath}</p>
             </div>
             <div>
-              <p className="text-xs text-zinc-600">Quality</p>
+              <p className="text-xs text-zinc-600">Report Preparation</p>
               <p className="mt-1 text-sm font-semibold text-zinc-200">{report.qualityScore}/100 · {report.qualityLabel}</p>
+              <p className="mt-2 text-xs leading-5 text-zinc-500">This is a report-preparation checklist score, not a measure of audio quality or producer approval.</p>
             </div>
             <div>
               <p className="text-xs text-zinc-600">Recommended Output</p>
