@@ -1,4 +1,4 @@
-import { isReportAnalysisComplete, getReportComparisonEvidenceNote } from "./report/reportReadiness.js";
+import { isReportAnalysisComplete, getReportComparisonEvidenceNote, getReportClientSummary } from "./report/reportReadiness.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BackendStatus } from "./api/BackendStatus";
 import { ApiProjectManager } from "./api/ApiProjectManager";
@@ -5016,7 +5016,7 @@ function buildV53CleanReportPreview(projectSession = defaultProjectSession, revi
     qualityLabel: qualityGate.label,
     executiveSummary: composer.executiveSummary,
     producerPriorities: composer.producerPlan.slice(0, 4),
-    clientSummary: outputPack.clientUpdate || composer.clientReadySummary,
+    clientSummary: getReportClientSummary(reviewMode, draftAnalysis, humanizedAnalysis, outputPack.clientUpdate || composer.clientReadySummary),
     beforeAfterLine: beforeAfter.clientSafeLine,
     showComparison: reviewMode === "compare",
     nextMove: control.nextMove,

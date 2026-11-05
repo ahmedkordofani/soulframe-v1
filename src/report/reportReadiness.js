@@ -24,3 +24,20 @@ export function getReportComparisonEvidenceNote(
 
   return "Both audio checks are complete. Producer comparison and approval are still required.";
 }
+
+export function getReportClientSummary(
+  reviewMode,
+  draftAnalysis,
+  humanizedAnalysis,
+  completedSummary
+) {
+  if (isReportAnalysisComplete(reviewMode, draftAnalysis, humanizedAnalysis)) {
+    return completedSummary;
+  }
+
+  if (reviewMode === "compare") {
+    return "This is a preliminary Before / After report preview. Audio checks for both tracks are not yet complete, so no conclusions about humanization improvements can be made.";
+  }
+
+  return "This is a preliminary draft report preview. Audio checks are not yet complete, so no conclusions about the track's humanization can be made.";
+}
