@@ -1,3 +1,5 @@
+import { measureAudioBuffer } from "./audioMeasurements.js";
+
 /**
  * SoulFrame V5.4.6 - Browser audio analysis engine.
  *
@@ -91,47 +93,9 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis) {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     const audioContext = new AudioContextClass();
     const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-    const channelData = audioBuffer.getChannelData(0);
-
-    let peak = 0;
-    let sumSquares = 0;
-    let sumAbsolute = 0;
-    let sumDelta = 0;
-    let zeroCrossings = 0;
-    const blockSize = Math.max(1, Math.floor(channelData.length / 120));
-    const blockRmsValues = [];
-
-    for (let i = 0; i < channelData.length; i += 1) {
-      const currentSample = channelData[i];
-      const previousSample = i > 0 ? channelData[i - 1] : currentSample;
-      const absoluteValue = Math.abs(currentSample);
-      peak = Math.max(peak, absoluteValue);
-      sumSquares += currentSample * currentSample;
-      sumAbsolute += absoluteValue;
-      sumDelta += Math.abs(currentSample - previousSample);
-      if (i > 0 && Math.sign(currentSample) !== Math.sign(previousSample)) zeroCrossings += 1;
-    }
-
-    for (let start = 0; start < channelData.length; start += blockSize) {
-      let blockSum = 0;
-      let count = 0;
-      for (let index = start; index < Math.min(start + blockSize, channelData.length); index += 1) {
-        blockSum += channelData[index] * channelData[index];
-        count += 1;
-      }
-      blockRmsValues.push(Math.sqrt(blockSum / Math.max(1, count)));
-    }
-
-    const rms = Math.sqrt(sumSquares / Math.max(1, channelData.length));
-    const loudestBlock = Math.max(...blockRmsValues);
-    const quietBlocks = blockRmsValues.filter((value) => value > 0.0001);
-    const quietestBlock = quietBlocks.length ? Math.min(...quietBlocks) : 0;
-    const dynamicRange = loudestBlock - quietestBlock;
-    const averageAbs = sumAbsolute / Math.max(1, channelData.length);
-    const averageDelta = sumDelta / Math.max(1, channelData.length);
-    const brightnessScore = averageAbs > 0 ? Math.min(1, averageDelta / Math.max(averageAbs * 4, 0.0001)) : 0;
-    const zeroCrossingRate = zeroCrossings / Math.max(1, channelData.length);
-    const textureMovement = Math.min(1, zeroCrossingRate * 20 + dynamicRange);
+    const {
+      peak, rms, dynamicRange, brightnessScore, zeroCrossingRate, textureMovement,
+    } = measureAudioBuffer(audioBuffer);
 
     setAnalysis({
       status: "Ready",

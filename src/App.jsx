@@ -358,7 +358,9 @@ function buildClientSafeReportSummaryText(projectSession, report, analysis, revi
   lines.push(`Review Mode: ${reviewMode === "compare" ? "Before / After Review" : "Draft Review"}`);
   lines.push("");
   lines.push("Summary:");
-  lines.push(`I reviewed the track and mapped out the main areas that will help it feel more natural, polished, and emotionally convincing. The current review focus is ${report.priorities.slice(0, 2).join(" and ").toLowerCase()}.`);
+  lines.push("Draft summary: the suggested focus areas below come from an illustrative SoulFrame demo preset, not verified listening findings from the uploaded recording.");
+  lines.push(`Suggested areas for producer review: ${report.priorities.slice(0, 2).join(" and ").toLowerCase()}.`);
+  lines.push("Producer listening review and approval are required before sharing this summary with a client.");
   lines.push("");
   lines.push("Current Status:");
   lines.push(`- Humanization priority: ${analysis && analysis.status === "Ready" ? `${priorityLabel} (${priorityScore}/100)` : "Waiting for uploaded audio"}`);
@@ -370,7 +372,7 @@ function buildClientSafeReportSummaryText(projectSession, report, analysis, revi
   });
   lines.push("");
   lines.push("Next step:");
-  lines.push("I will use these points to guide the next pass while keeping the original creative direction intact.");
+  lines.push("After listening, confirm the action plan and agree on any revisions before client delivery.");
 
   return lines.join(newline);
 }
@@ -512,32 +514,53 @@ function buildRevisionTimeline(reviewMode, report) {
 }
 
 function buildClientUpdate(report, mode = "balanced", projectSession = defaultProjectSession, audioContext = {}) {
-  const score = clampScore(report.score);
   const projectName = getSessionValue(projectSession, "projectName");
   const clientName = getSessionValue(projectSession, "clientName");
   const mainConcern = getSessionValue(projectSession, "mainConcern");
-  const topIssues = report.issues.slice(0, 3).map((issue) => `${issue.time}: ${issue.title}`).join("; ");
-  const topPriorities = report.priorities.slice(0, 3).join(", ").toLowerCase();
-  const audioSentence = [
+
+  const exampleIssues = report.issues
+    .slice(0, 3)
+    .map((issue) => `${issue.time}: ${issue.title}`)
+    .join("; ");
+
+  const examplePriorities = report.priorities
+    .slice(0, 3)
+    .join(", ")
+    .toLowerCase();
+
+  const audioFacts = [
     buildAudioFactsSentence(audioContext.draftMetadata, audioContext.draftAnalysis, "draft"),
     buildAudioFactsSentence(audioContext.humanizedMetadata, audioContext.humanizedAnalysis, "humanized edit"),
   ].filter(Boolean).join(" ");
-  const activeAudioAnalysis = audioContext.humanizedAnalysis || audioContext.draftAnalysis;
-  const artifactClueSentence = buildArtifactClueSentence(activeAudioAnalysis);
-  const audioAndClueSentence = [audioSentence, artifactClueSentence].filter(Boolean).join(" ");
+
+  const activeAnalysis = audioContext.humanizedAnalysis || audioContext.draftAnalysis;
+  const artifactClues = buildArtifactClueSentence(activeAnalysis);
+
+  const experimentalNote = artifactClues
+    ? `Experimental signal-based listening prompts, not verified AI artifacts: ${artifactClues}`
+    : "";
+
+  const evidence = [audioFacts, experimentalNote].filter(Boolean).join(" ");
+
+  const presetNote = "The suggested priorities and issue examples come from an illustrative SoulFrame demo preset, not from verified listening analysis of the uploaded audio.";
+  const approvalNote = "A producer must listen to the recording, verify the suggestions, and approve this message before sharing it.";
 
   if (mode === "short") {
-    const mainPriorities = report.priorities.slice(0, 2).join(" and ").toLowerCase();
-    return `Quick update on ${projectName} for ${clientName} - I reviewed the AI draft and found the main areas that need attention. The biggest priorities are ${mainPriorities}. The track is currently scoring ${score}/100 for humanization, so the next pass will focus on targeted improvements rather than changing the whole direction. ${audioAndClueSentence}`.trim();
+    const priorities = report.priorities.slice(0, 2).join(" and ").toLowerCase();
+
+    return `Draft client update for ${clientName} about ${projectName}. ${presetNote} Example priorities: ${priorities}. ${evidence} ${approvalNote}`.trim();
   }
 
   if (mode === "detailed") {
-    const allPriorities = report.priorities.join(", ").toLowerCase();
-    return `I went through ${projectName} in detail and identified the specific areas affecting realism and translation. The main concern going into the review was: ${mainConcern}. The main issues are: ${topIssues}. The next pass should focus on ${allPriorities}. ${audioAndClueSentence} This should help the track feel more natural and emotionally convincing while keeping the original creative direction intact.`.trim();
+    const priorities = report.priorities.join(", ").toLowerCase();
+
+    return `Draft client update for ${clientName} about ${projectName}. The project intake lists the main concern as ${mainConcern}. ${presetNote} Example issue prompts: ${exampleIssues}. Example revision priorities: ${priorities}. ${evidence} ${approvalNote}`.trim();
   }
 
-  return `I've reviewed ${projectName} for ${clientName} and mapped out the main areas affecting realism. The current SoulFrame humanization score is ${score}/100, with the main focus now being ${topPriorities}. The key areas identified were ${topIssues}. ${audioAndClueSentence} I'll use these points to guide the next pass so the track feels more natural, more polished, and closer to client-ready without changing the original direction too much.`.trim();
+  return `Draft client update for ${clientName} about ${projectName}. ${presetNote} Example revision priorities: ${examplePriorities}. Example issue prompts: ${exampleIssues}. ${evidence} ${approvalNote}`.trim();
 }
+
+const DEMO_REPORT_DISCLOSURE = "Humanization ratings, verdicts and suggested issues are illustrative demo-preset content, not findings calculated from the uploaded audio. Audio health measurements are shown separately.";
 
 function buildFullReportText({ report, reviewMode, projectSession, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, clientUpdate, reportTone = "producer" }) {
   const lines = [];
@@ -553,9 +576,11 @@ function buildFullReportText({ report, reviewMode, projectSession, draftAudioMet
   lines.push(`Stage: ${getSessionValue(projectSession, "currentStage")}`);
   lines.push(`Main Concern: ${getSessionValue(projectSession, "mainConcern")}`);
   lines.push("");
-  lines.push(`Verdict: ${report.verdict}`);
-  lines.push(`SoulFrame Score: ${report.score}/100`);
-  lines.push(`Summary: ${report.summary}`);
+  lines.push("ASSESSMENT SOURCE: DEMO PRESET - NOT AN AUDIO ASSESSMENT");
+  lines.push(DEMO_REPORT_DISCLOSURE);
+  lines.push(`Demo Preset Verdict (not verified): ${report.verdict}`);
+  lines.push(`Demo Preset Humanization Score (not measured): ${report.score}/100`);
+  lines.push(`Demo Preset Summary (illustrative): ${report.summary}`);
   lines.push("");
 
   lines.push("REAL AUDIO FACTS");
@@ -603,9 +628,15 @@ function buildFullReportText({ report, reviewMode, projectSession, draftAudioMet
   lines.push(`Humanization Priority: ${activeAnalysis && activeAnalysis.status === "Ready" ? `${getHumanizationPriorityLabel(getHumanizationPriorityScore(activeAnalysis))} (${getHumanizationPriorityScore(activeAnalysis)}/100)` : "Waiting"}`);
   lines.push("");
 
-  lines.push("HUMANIZATION PRIORITY SCORE");
-  lines.push(`${getHumanizationPriorityScore(activeAnalysis)}/100 - ${getHumanizationPriorityLabel(getHumanizationPriorityScore(activeAnalysis))}`);
-  lines.push(getHumanizationPriorityNote(activeAnalysis));
+  lines.push("HUMANIZATION REVIEW PRIORITY (HEURISTIC)");
+  if (activeAnalysis?.status === "Ready") {
+    const priorityScore = getHumanizationPriorityScore(activeAnalysis);
+    lines.push(`${priorityScore}/100 - ${getHumanizationPriorityLabel(priorityScore)}`);
+    lines.push(getHumanizationPriorityNote(activeAnalysis));
+    lines.push("This is a signal-based review heuristic, not an automated musical authenticity score.");
+  } else {
+    lines.push("Not assessed - audio analysis required.");
+  }
   lines.push("");
 
   if (reviewMode === "compare") {
@@ -622,32 +653,35 @@ function buildFullReportText({ report, reviewMode, projectSession, draftAudioMet
   });
   lines.push("");
 
-  lines.push("SECTION-BY-SECTION REVIEW NOTES");
-  buildSectionReviewNotes(activeAnalysis).forEach((item) => {
-    lines.push(`${item.section}: ${item.note}`);
-  });
-  lines.push("");
+  if (!isClientReport) {
+    lines.push("SECTION-BY-SECTION REVIEW NOTES");
+    buildSectionReviewNotes(activeAnalysis).forEach((item) => {
+      lines.push(`${item.section}: ${item.note}`);
+    });
+    lines.push("");
 
-  lines.push("PRODUCER LISTENING FOCUS");
-  buildListeningFocusItems(activeAnalysis).forEach((item, index) => {
-    lines.push(`${index + 1}. ${item}`);
-  });
-  lines.push("");
+    lines.push("PRODUCER LISTENING FOCUS");
+    buildListeningFocusItems(activeAnalysis).forEach((item, index) => {
+      lines.push(`${index + 1}. ${item}`);
+    });
+    lines.push("");
 
-  lines.push("CLIENT DELIVERY CHECKLIST");
-  buildDeliveryChecklist(activeAnalysis, reviewMode).forEach((item, index) => {
-    lines.push(`${index + 1}. ${item.label} [${item.status}]`);
-  });
-  lines.push("");
+    lines.push("CLIENT DELIVERY CHECKLIST");
+    buildDeliveryChecklist(activeAnalysis, reviewMode).forEach((item, index) => {
+      lines.push(`${index + 1}. ${item.label} [${item.status}]`);
+    });
+    lines.push("");
 
-  lines.push("PRIORITIES");
+  }
+
+  lines.push(isClientReport ? "SAMPLE PRIORITIES (DEMO PRESET)" : "PRIORITIES");
   report.priorities.forEach((priority, index) => {
     lines.push(`${index + 1}. ${priority}`);
   });
   lines.push("");
 
   if (!isClientReport) {
-    lines.push("DETECTED ISSUES");
+    lines.push("SAMPLE ISSUES (DEMO PRESET - VERIFY BY LISTENING)");
     report.issues.forEach((issue) => {
       lines.push(`- ${issue.time} | ${issue.title}: ${issue.note} Fix: ${issue.fix}`);
     });
@@ -6270,8 +6304,8 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       <Card>
         <CardContent className="p-6">
           <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div><h2 className="text-2xl font-semibold">{reviewMode === "compare" ? "Before / After Report" : "Draft Review Report"}</h2><p className="mt-1 text-zinc-400">{report.project}</p><p className="mt-3 max-w-3xl text-sm text-zinc-400">{report.summary}</p></div>
-            <div className="flex flex-col gap-3"><div className="rounded-2xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm"><p className="text-zinc-400">Verdict</p><p className="mt-1 font-semibold text-zinc-100">{report.verdict}</p></div><div className="flex flex-col gap-2">
+            <div><h2 className="text-2xl font-semibold">{reviewMode === "compare" ? "Before / After Report - Demo Preset" : "Draft Review Report - Demo Preset"}</h2><p className="mt-1 text-zinc-400">{report.project}</p><p className="mt-3 text-xs font-semibold text-zinc-400">Sample Summary - Demo Preset (not verified by listening)</p><p className="mt-2 max-w-3xl text-sm text-zinc-400">{report.summary}</p></div>
+            <div className="flex flex-col gap-3"><div className="rounded-2xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm"><p className="text-zinc-400">Sample Verdict - Demo Preset (not verified)</p><p className="mt-1 font-semibold text-zinc-100">{report.verdict}</p></div><div className="flex flex-col gap-2">
                   <div className="grid grid-cols-2 gap-2 rounded-2xl border border-zinc-800 bg-black p-1">
                     {["producer", "client"].map((tone) => (
                       <button
@@ -6289,7 +6323,12 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
                   <Button className="border border-zinc-800 bg-black text-zinc-100 hover:bg-zinc-900" onClick={handleCopyClientSafeSummary}>{clientSummaryStatus}</Button>
                 </div></div>
           </div>
-          <div className="mb-6 rounded-3xl border border-zinc-800 bg-black p-5"><p className="text-sm text-zinc-400">{scoreLabel}</p><p className="mt-1 text-4xl font-bold text-zinc-100">{clampScore(report.score)}/100</p></div>
+          <div className="mb-6 rounded-3xl border border-zinc-800 bg-black p-5">
+            <p className="text-sm font-semibold text-zinc-200">Sample Humanization Assessment - Demo Data</p>
+            <p className="mt-2 text-sm text-zinc-400">{scoreLabel}</p>
+            <p className="mt-1 text-4xl font-bold text-zinc-100">{clampScore(report.score)}/100</p>
+            <p className="mt-3 text-xs leading-5 text-zinc-400">{DEMO_REPORT_DISCLOSURE}</p>
+          </div>
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">{report.scores.map((score) => <ScoreBar key={score.label} label={score.label} value={score.value} status={score.status} />)}</div>
         </CardContent>
       </Card>
@@ -6306,9 +6345,9 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       <RevisionChecklistPanel projectSession={projectSession} report={report} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <DeliveryChecklist draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} />
 
-      <Panel title={reviewMode === "compare" ? "Next Pass Priorities" : "Fix Priorities"} subtitle="The recommended order of work for a more human result."><div className="space-y-3">{report.priorities.map((priority, index) => <div key={priority} className="flex gap-3 rounded-2xl border border-zinc-800 bg-black p-4"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-zinc-100">{index + 1}</span><p className="text-sm text-zinc-200">{priority}</p></div>)}</div></Panel>
-      <Panel title={reviewMode === "compare" ? "Comparison Findings" : "Detected Issues"} subtitle="Timestamped notes showing what improved and what still needs work."><div className="space-y-4">{report.issues.map((issue) => <article key={issue.id} className="rounded-3xl border border-zinc-800 bg-black p-5"><div className="flex items-start justify-between gap-4"><div><p className="text-sm text-zinc-400">{issue.time} - {issue.category}</p><h3 className="mt-2 text-lg font-semibold text-zinc-100">{issue.title}</h3><p className="mt-2 text-sm text-zinc-400">{issue.note}</p></div><span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-300">{issue.severity}</span></div><div className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-xs uppercase tracking-wide text-zinc-500">Suggested Humanization</p><p className="mt-1 text-sm text-zinc-200">{issue.fix}</p></div></article>)}</div></Panel>
-      <Card><CardContent className="p-6"><h2 className="text-2xl font-semibold">Client-Risk Summary</h2><p className="mt-3 text-sm text-zinc-300">{report.clientRisk}</p></CardContent></Card>
+      <Panel title={reviewMode === "compare" ? "Sample Next-Pass Priorities - Demo Preset" : "Sample Fix Priorities - Demo Preset"} subtitle="Illustrative revision ideas from the selected demo preset. Verify by listening before applying."><div className="space-y-3">{report.priorities.map((priority, index) => <div key={priority} className="flex gap-3 rounded-2xl border border-zinc-800 bg-black p-4"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-zinc-100">{index + 1}</span><p className="text-sm text-zinc-200">{priority}</p></div>)}</div></Panel>
+      <Panel title={reviewMode === "compare" ? "Sample Comparison Notes - Demo Preset" : "Sample Issues - Demo Preset"} subtitle="Illustrative timecoded examples, not findings calculated from the uploaded audio. Verify each example by listening."><div className="space-y-4">{report.issues.map((issue) => <article key={issue.id} className="rounded-3xl border border-zinc-800 bg-black p-5"><div className="flex items-start justify-between gap-4"><div><p className="text-sm text-zinc-400">{issue.time} - {issue.category}</p><h3 className="mt-2 text-lg font-semibold text-zinc-100">{issue.title}</h3><p className="mt-2 text-sm text-zinc-400">{issue.note}</p></div><span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-300">{issue.severity}</span></div><div className="mt-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-xs uppercase tracking-wide text-zinc-500">Suggested Humanization</p><p className="mt-1 text-sm text-zinc-200">{issue.fix}</p></div></article>)}</div></Panel>
+      <Card><CardContent className="p-6"><h2 className="text-2xl font-semibold">Sample Client-Risk Scenario - Demo Preset</h2><p className="mt-3 text-xs leading-5 text-zinc-400">Illustrative scenario from the selected demo preset, not an audio-derived risk assessment. Verify through producer listening before making client-facing claims.</p><p className="mt-3 text-sm text-zinc-300">{report.clientRisk}</p></CardContent></Card>
       <Card><CardContent className="p-6"><div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between"><div><h2 className="text-2xl font-semibold">Generate Client Update</h2><p className="mt-1 text-sm text-zinc-400">Turn the technical review into a clean message you can send to a client.</p></div><Button className="border border-zinc-800 bg-zinc-900 text-zinc-100 hover:bg-zinc-800" onClick={() => setClientUpdate(buildClientUpdate(report, "balanced", projectSession, audioContext))}>Generate Update</Button></div><div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3"><button type="button" className="rounded-2xl border border-zinc-800 bg-black p-4 text-left text-sm text-zinc-300 hover:bg-zinc-900" onClick={() => setClientUpdate(buildClientUpdate(report, "balanced", projectSession, audioContext))}><span className="block font-semibold text-zinc-100">Balanced</span><span className="mt-1 block text-xs text-zinc-500">Clear, professional, detailed.</span></button><button type="button" className="rounded-2xl border border-zinc-800 bg-black p-4 text-left text-sm text-zinc-300 hover:bg-zinc-900" onClick={() => setClientUpdate(buildClientUpdate(report, "short", projectSession, audioContext))}><span className="block font-semibold text-zinc-100">Short Update</span><span className="mt-1 block text-xs text-zinc-500">Useful for quick client check-ins.</span></button><button type="button" className="rounded-2xl border border-zinc-800 bg-black p-4 text-left text-sm text-zinc-300 hover:bg-zinc-900" onClick={() => setClientUpdate(buildClientUpdate(report, "detailed", projectSession, audioContext))}><span className="block font-semibold text-zinc-100">Detailed</span><span className="mt-1 block text-xs text-zinc-500">Best for technical progress updates.</span></button></div><textarea className="min-h-40 w-full resize-none rounded-2xl border border-zinc-800 bg-black p-5 text-sm leading-6 text-zinc-300 outline-none focus:ring-2 focus:ring-zinc-500" value={clientUpdate} onChange={(event) => setClientUpdate(event.target.value)} />
         <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
           <Button className="border border-zinc-800 bg-black text-zinc-100 hover:bg-zinc-900" onClick={handleCopyClientUpdate}>{clientCopyStatus}</Button>
