@@ -753,7 +753,7 @@ function runSoulFrameTests() {
     ).some((item) => item.status === "Improved") &&
     getTechnicalFormatNotes({ status: "Ready", sampleRate: 44100, channels: 2, clippingRisk: "Low" }).length >= 2 &&
     getTechnicalReadinessScore({ status: "Ready", clippingRisk: "Low", dynamics: "Moderate", sampleRate: 44100, channels: 2 }) >= 85 &&
-    getTechnicalReadinessLabel(85) === "Client-Ready Technically" &&
+    getTechnicalReadinessLabel(85) === "Strong Technical Indicators" &&
     buildDeliveryChecklist({ status: "Ready", clippingRisk: "Low", dynamics: "Moderate", sampleRate: 44100, channels: 2 }, "draft").length >= 6 &&
     buildDeliveryChecklistText(defaultProjectSession, buildDeliveryChecklist(null)).includes("SOULFRAME CLIENT DELIVERY CHECKLIST");
   const comparisonTestsPassed =

@@ -2,6 +2,7 @@ import { measureAudioBuffer } from "./audioMeasurements.js";
 import { measureStereoBalance } from "./stereoBalance.js";
 import { measureStereoCorrelation } from "./stereoCorrelation.js";
 import { parseWavSourceMetadata } from "./wavSourceMetadata.js";
+import { measurePcm16SourcePeak } from "./pcm16SourcePeak.js";
 
 /**
  * SoulFrame V5.4.6 - Browser audio analysis engine.
@@ -94,6 +95,7 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis) {
     const response = await fetch(audioUrl);
     const arrayBuffer = await response.arrayBuffer();
     const sourceWav = parseWavSourceMetadata(arrayBuffer);
+    const sourcePcm16Peak = measurePcm16SourcePeak(arrayBuffer);
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     const audioContext = new AudioContextClass();
     const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
@@ -107,6 +109,7 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis) {
       status: "Ready",
       sampleRate: audioBuffer.sampleRate,
       sourceWav,
+      sourcePcm16Peak,
       channels: audioBuffer.numberOfChannels,
       stereoBalance,
       stereoCorrelation,
@@ -131,6 +134,22 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis) {
 
 function getAudioHealthRecommendation(analysis) {
   if (!analysis || analysis.status !== "Ready") return "Upload an audio file to generate real audio health notes.";
+  if (
+    analysis.clippingRisk === "High" &&
+    analysis.sourcePcm16Peak &&
+    Number.isFinite(analysis.sourcePcm16Peak.peak) &&
+    analysis.sourcePcm16Peak.peak > 0 &&
+    analysis.sourcePcm16Peak.peak <= 1 &&
+    Number.isFinite(analysis.peak) &&
+    analysis.peak > 1 &&
+    Number.isFinite(analysis.sourcePcm16Peak.sampleRate) &&
+    analysis.sourcePcm16Peak.sampleRate > 0 &&
+    Number.isFinite(analysis.sampleRate) &&
+    analysis.sampleRate > 0 &&
+    analysis.sourcePcm16Peak.sampleRate !== analysis.sampleRate
+  ) {
+    return "Browser-resampled decoded audio exceeds 0 dBFS, while the original PCM16 sample peak does not. Sample-rate conversion can produce overshoot; this does not prove clipping in the stored PCM samples. Check the converted signal's headroom and true peak before delivery.";
+  }
   if (analysis.clippingRisk === "High") return "The file is very close to clipping. Leave more headroom before the next humanization or mastering pass.";
   if (analysis.clippingRisk === "Medium") return "The file has limited headroom. Check loud sections before exporting the client version.";
   if (analysis.brightness === "Bright / Potentially Harsh") return "The file has a bright texture profile. Check for harsh AI shimmer, metallic vocal edges, or brittle top-end.";
@@ -428,6 +447,8 @@ function getTechnicalFormatNotes(analysis) {
 
   const notes = [];
 
+  notes.push("Technical readiness is an automated screening estimate based on browser-decoded measurements, not a verified source-file clipping or true-peak assessment. Producer listening and final export checks are still required.");
+
   if (analysis.channels === 1) {
     notes.push("Mono file detected. Check stereo width before final delivery if the track is meant to feel wide.");
   }
@@ -475,10 +496,10 @@ function getTechnicalReadinessScore(analysis) {
 
 function getTechnicalReadinessLabel(score) {
   if (score === null) return "Waiting for audio";
-  if (score >= 85) return "Client-Ready Technically";
+  if (score >= 85) return "Strong Technical Indicators";
   if (score >= 70) return "Mostly Stable";
   if (score >= 55) return "Needs Technical Check";
-  return "Needs Repair Before Delivery";
+  return "Priority Technical Review";
 }
 
 function formatStereoBalance(balance) {
@@ -569,6 +590,13 @@ function buildAudioFactRows(metadata, analysis, label, { includeStereoBalance = 
       rows.push({ label: `${label} Source WAV Bit Depth`, value: `${analysis.sourceWav.bitDepth}-bit` });
       rows.push({ label: `${label} Source WAV Channels`, value: `${analysis.sourceWav.channels}` });
       rows.push({ label: `${label} Source WAV Encoding`, value: analysis.sourceWav.encoding });
+      if (analysis.sourcePcm16Peak) {
+        const peakDb = analysis.sourcePcm16Peak.peakDb;
+        rows.push({
+          label: `${label} Source PCM16 Sample Peak`,
+          value: peakDb === null ? "Silent" : `${peakDb.toFixed(2)} dBFS`,
+        });
+      }
     }
     rows.push({ label: `${label} Technical Readiness`, value: `${getTechnicalReadinessScore(analysis)}/100` });
     if (analysis.brightness) rows.push({ label: `${label} Brightness`, value: analysis.brightness });
