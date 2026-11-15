@@ -1137,11 +1137,11 @@ function AudioHealthCheck({ analysis, label }) {
   if (!analysis) return null;
   const rows = analysis.status === "Ready"
     ? [
-        { label: "Peak Level", value: analysis.peakDb },
-        { label: "Clipping Risk", value: analysis.clippingRisk },
+        { label: "Decoded Peak Level", value: analysis.peakDb },
+        { label: "Decoded Clipping Risk", value: analysis.clippingRisk },
         { label: "Average Energy", value: analysis.averageEnergyDb },
         { label: "Dynamics", value: analysis.dynamics },
-        { label: "Sample Rate", value: analysis.sampleRate ? `${analysis.sampleRate} Hz` : "Unknown" },
+        { label: "Decoded Sample Rate", value: analysis.sampleRate ? `${analysis.sampleRate} Hz` : "Unknown" },
         { label: "Channels", value: analysis.channels ? `${analysis.channels}` : "Unknown" },
         { label: "Technical Readiness", value: `${getTechnicalReadinessScore(analysis)}/100` },
         { label: "Brightness", value: analysis.brightness || "Unknown" },
@@ -5794,8 +5794,8 @@ function BeforeAfterComparisonSummary({ draftMetadata, humanizedMetadata, draftA
 }
 
 function AudioFactsSummary({ draftMetadata, humanizedMetadata, draftAnalysis, humanizedAnalysis, reviewMode }) {
-  const draftRows = buildAudioFactRows(draftMetadata, draftAnalysis, "Draft");
-  const editRows = reviewMode === "compare" ? buildAudioFactRows(humanizedMetadata, humanizedAnalysis, "Edit") : [];
+  const draftRows = buildAudioFactRows(draftMetadata, draftAnalysis, "Draft", { includeStereoBalance: true, includeStereoCorrelation: true, includeSourceWav: true });
+  const editRows = reviewMode === "compare" ? buildAudioFactRows(humanizedMetadata, humanizedAnalysis, "Edit", { includeStereoBalance: true, includeStereoCorrelation: true, includeSourceWav: true }) : [];
   const allRows = [...draftRows, ...editRows];
   if (!allRows.length) return null;
   const recommendation = reviewMode === "compare" ? getAudioHealthRecommendation(humanizedAnalysis || draftAnalysis) : getAudioHealthRecommendation(draftAnalysis);
@@ -5804,6 +5804,19 @@ function AudioFactsSummary({ draftMetadata, humanizedMetadata, draftAnalysis, hu
       <CardContent className="p-6">
         <h2 className="text-2xl font-semibold">Real Audio Facts</h2>
         <p className="mt-1 text-sm text-zinc-400">SoulFrame is now connecting real uploaded-file data into the report.</p>
+        {allRows.some((row) => row.label.endsWith("Source WAV Sample Rate")) && (
+          <p className="mt-2 text-xs leading-5 text-zinc-500">
+            Source WAV format comes from the original file header. Decoded sample rate and peak are measured after browser decoding and may differ when resampling occurs.
+          </p>
+        )}
+        {allRows.some((row) => row.label.endsWith("Stereo Correlation")) && (
+          <p className="mt-2 text-xs leading-5 text-zinc-500">
+            Stereo correlation measures the full-file zero-lag waveform relationship. It is not a definitive mono-compatibility verdict. Verify potential issues by listening in mono.
+          </p>
+        )}
+        {allRows.some((row) => row.label.endsWith("Stereo Balance")) && (
+          <p className="mt-2 text-xs leading-5 text-zinc-500">Stereo balance compares channel RMS energy. It does not establish creative intent, musical quality, or AI origin.</p>
+        )}
         <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">{allRows.map((row) => <div key={`${row.label}-${row.value}`} className="rounded-2xl border border-zinc-800 bg-black p-4"><p className="text-xs uppercase tracking-wide text-zinc-500">{row.label}</p><p className="mt-2 text-sm font-semibold text-zinc-100">{row.value}</p></div>)}</div>
         <div className="mt-5 rounded-2xl border border-zinc-800 bg-zinc-900 p-4"><p className="text-xs uppercase tracking-wide text-zinc-500">Technical Note</p><p className="mt-2 text-sm leading-6 text-zinc-300">{recommendation}</p></div>
       </CardContent>

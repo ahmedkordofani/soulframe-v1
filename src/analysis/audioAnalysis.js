@@ -1,4 +1,7 @@
 import { measureAudioBuffer } from "./audioMeasurements.js";
+import { measureStereoBalance } from "./stereoBalance.js";
+import { measureStereoCorrelation } from "./stereoCorrelation.js";
+import { parseWavSourceMetadata } from "./wavSourceMetadata.js";
 
 /**
  * SoulFrame V5.4.6 - Browser audio analysis engine.
@@ -90,17 +93,23 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis) {
     setAnalysis({ status: "Analyzing audio..." });
     const response = await fetch(audioUrl);
     const arrayBuffer = await response.arrayBuffer();
+    const sourceWav = parseWavSourceMetadata(arrayBuffer);
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     const audioContext = new AudioContextClass();
     const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
     const {
       peak, rms, dynamicRange, brightnessScore, zeroCrossingRate, textureMovement,
     } = measureAudioBuffer(audioBuffer);
+    const stereoBalance = measureStereoBalance(audioBuffer);
+    const stereoCorrelation = measureStereoCorrelation(audioBuffer);
 
     setAnalysis({
       status: "Ready",
       sampleRate: audioBuffer.sampleRate,
+      sourceWav,
       channels: audioBuffer.numberOfChannels,
+      stereoBalance,
+      stereoCorrelation,
       peak,
       peakDb: amplitudeToDb(peak),
       rms,
@@ -472,21 +481,104 @@ function getTechnicalReadinessLabel(score) {
   return "Needs Repair Before Delivery";
 }
 
-function buildAudioFactRows(metadata, analysis, label) {
+function formatStereoBalance(balance) {
+  if (!balance || typeof balance !== "object") {
+    return "Measurement unavailable";
+  }
+
+  if (balance.status === "measured") {
+    if (!Number.isFinite(balance.balanceDb)) {
+      return "Measurement unavailable";
+    }
+
+    if (Math.abs(balance.balanceDb) < 0.005) {
+      return "0.00 dB RMS difference";
+    }
+
+    const louder = balance.balanceDb > 0 ? "Left" : "Right";
+    return `${louder} +${Math.abs(balance.balanceDb).toFixed(2)} dB RMS`;
+  }
+
+  if (balance.status === "silent") {
+    return "Silent stereo audio";
+  }
+
+  if (balance.status === "one-channel-silent") {
+    if (balance.leftRms === 0) return "Left channel silent";
+    if (balance.rightRms === 0) return "Right channel silent";
+    return "One channel silent";
+  }
+
+  if (balance.status === "not-applicable") {
+    return balance.channelCount === 1
+      ? "Not applicable (mono)"
+      : "Not applicable (multichannel)";
+  }
+
+  return "Measurement unavailable";
+}
+
+function formatStereoCorrelation(data) {
+  if (!data || typeof data !== "object") {
+    return "Measurement unavailable";
+  }
+
+  if (data.status === "measured") {
+    if (!Number.isFinite(data.correlation)) {
+      return "Measurement unavailable";
+    }
+
+    const value = Math.abs(data.correlation) < 0.005
+      ? 0
+      : data.correlation;
+
+    return `${value.toFixed(2)} (zero-lag)`;
+  }
+
+  if (data.status === "silent") {
+    return "Silent stereo audio";
+  }
+
+  if (data.status === "one-channel-silent") {
+    return "One channel silent";
+  }
+
+  if (data.status === "not-applicable") {
+    return data.channelCount === 1
+      ? "Not applicable (mono)"
+      : "Not applicable (multichannel)";
+  }
+
+  return "Measurement unavailable";
+}
+
+function buildAudioFactRows(metadata, analysis, label, { includeStereoBalance = false, includeStereoCorrelation = false, includeSourceWav = false } = {}) {
   const rows = [];
   if (metadata) {
     rows.push({ label: `${label} Duration`, value: formatDuration(metadata.duration) });
     rows.push({ label: `${label} Size`, value: formatFileSize(metadata.size) });
   }
   if (analysis && analysis.status === "Ready") {
-    rows.push({ label: `${label} Peak`, value: analysis.peakDb });
+    rows.push({ label: includeSourceWav ? `${label} Decoded Peak` : `${label} Peak`, value: analysis.peakDb });
     rows.push({ label: `${label} Clipping Risk`, value: analysis.clippingRisk });
     rows.push({ label: `${label} Dynamics`, value: analysis.dynamics });
-    if (analysis.sampleRate) rows.push({ label: `${label} Sample Rate`, value: `${analysis.sampleRate} Hz` });
-    if (analysis.channels) rows.push({ label: `${label} Channels`, value: `${analysis.channels}` });
+    if (analysis.sampleRate) rows.push({ label: includeSourceWav ? `${label} Decoded Analysis Sample Rate` : `${label} Sample Rate`, value: `${analysis.sampleRate} Hz` });
+    if (analysis.channels) rows.push({ label: includeSourceWav ? `${label} Decoded Channels` : `${label} Channels`, value: `${analysis.channels}` });
+    if (includeSourceWav && analysis.sourceWav) {
+      rows.push({ label: `${label} Source WAV Sample Rate`, value: `${analysis.sourceWav.sampleRate} Hz` });
+      rows.push({ label: `${label} Source WAV Bit Depth`, value: `${analysis.sourceWav.bitDepth}-bit` });
+      rows.push({ label: `${label} Source WAV Channels`, value: `${analysis.sourceWav.channels}` });
+      rows.push({ label: `${label} Source WAV Encoding`, value: analysis.sourceWav.encoding });
+    }
     rows.push({ label: `${label} Technical Readiness`, value: `${getTechnicalReadinessScore(analysis)}/100` });
     if (analysis.brightness) rows.push({ label: `${label} Brightness`, value: analysis.brightness });
     if (analysis.textureStability) rows.push({ label: `${label} Texture Stability`, value: analysis.textureStability });
+    if (includeStereoBalance && analysis.stereoBalance) {
+      rows.push({ label: `${label} Stereo Balance`, value: formatStereoBalance(analysis.stereoBalance) });
+    }
+    if (includeStereoCorrelation && analysis.stereoCorrelation) {
+      rows.push({ label: `${label} Stereo Correlation`, value: formatStereoCorrelation(analysis.stereoCorrelation) });
+    }
   } else if (analysis) {
     rows.push({ label: `${label} Analysis`, value: analysis.status });
   }

@@ -72,15 +72,54 @@ test('corrupt storage is reported without mutation', async () => {
   } finally { await rm(dir, { recursive: true, force: true }); }
 });
 
-test('symlink-based storage paths are refused by readiness inspection', { skip: process.platform === 'win32' }, async () => {
+test('symlink-based storage paths are refused by readiness inspection', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'soulframe-readiness-'));
+
   try {
-    const original = join(dir, 'real.json');
-    const linked = join(dir, 'link.json');
+    const realDir = join(dir, 'real');
+    const linkedDir = join(dir, 'linked');
+
+    await mkdir(realDir);
+
+    const original = join(realDir, 'projects.json');
     await writeFile(original, '{}');
-    await symlink(original, linked);
-    assert.equal((await auditLocalStorage({ filePath: linked })).ok, false);
-  } finally { await rm(dir, { recursive: true, force: true }); }
+
+    // Windows junctions avoid the file-symlink privilege requirement.
+    // On other platforms, use a directory symbolic link.
+    await symlink(
+      realDir,
+      linkedDir,
+      process.platform === 'win32' ? 'junction' : 'dir'
+    );
+
+    const directoryResult = await auditLocalStorage({
+      filePath: join(linkedDir, 'projects.json'),
+    });
+
+    assert.equal(directoryResult.ok, false);
+    assert.equal(
+      directoryResult.error,
+      'Storage directory is a symlink'
+    );
+
+    // Keep the original file-symlink security check on POSIX systems.
+    if (process.platform !== 'win32') {
+      const fileLink = join(dir, 'link.json');
+      await symlink(original, fileLink, 'file');
+
+      const fileResult = await auditLocalStorage({
+        filePath: fileLink,
+      });
+
+      assert.equal(fileResult.ok, false);
+      assert.equal(
+        fileResult.error,
+        'Storage path is not a regular file'
+      );
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test('CLI local check is read-only, safe and machine-readable', () => {
