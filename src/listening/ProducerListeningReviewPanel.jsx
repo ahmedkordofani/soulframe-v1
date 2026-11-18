@@ -1,0 +1,223 @@
+import { useState } from "react";
+import {
+  createProducerObservation,
+  OBSERVATION_CATEGORIES,
+  OBSERVATION_SEVERITIES,
+} from "./producerObservations.js";
+
+export default function ProducerListeningReviewPanel({
+  observations = [],
+  onChange,
+}) {
+  const [timestamp, setTimestamp] = useState("");
+  const [category, setCategory] = useState("Vocals");
+  const [severity, setSeverity] = useState("Moderate");
+  const [observation, setObservation] = useState("");
+  const [suggestedAction, setSuggestedAction] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [error, setError] = useState("");
+
+  const entries = Array.isArray(observations) ? observations : [];
+
+  function handleSubmit(event) {
+    event.preventDefault();
+
+    try {
+      if (typeof onChange !== "function") {
+        throw new Error("Observation storage is not connected.");
+      }
+
+      if (!globalThis.crypto?.randomUUID) {
+        throw new Error("Secure observation IDs are unavailable.");
+      }
+
+      const record = createProducerObservation(
+        {
+          timestamp,
+          category,
+          severity,
+          observation,
+          suggestedAction,
+          confirmedByProducer: confirmed,
+        },
+        {
+          id: globalThis.crypto.randomUUID(),
+          createdAt: new Date().toISOString(),
+        }
+      );
+
+      onChange([...entries, record]);
+
+      setTimestamp("");
+      setObservation("");
+      setSuggestedAction("");
+      setConfirmed(false);
+      setError("");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not save observation.");
+    }
+  }
+
+  function removeObservation(id) {
+    if (typeof onChange !== "function") {
+      setError("Observation storage is not connected.");
+      return;
+    }
+
+    onChange(entries.filter((entry) => entry.id !== id));
+    setError("");
+  }
+
+  return (
+    <section className="rounded-3xl border border-zinc-800 bg-zinc-950 p-6">
+      <h2 className="text-2xl font-semibold text-zinc-100">
+        Producer Listening Review
+      </h2>
+
+      <p className="mt-2 text-sm leading-6 text-zinc-400">
+        Document issues you personally hear. Automated suggestions are
+        not confirmed findings.
+      </p>
+
+      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <div className="grid gap-4 sm:grid-cols-3">
+          <label className="text-sm text-zinc-300">
+            Timestamp
+            <input
+              type="text"
+              required
+              value={timestamp}
+              onChange={(event) => setTimestamp(event.target.value)}
+              placeholder="01:24"
+              className="mt-2 w-full rounded-xl border border-zinc-700 bg-black p-3 text-zinc-100"
+            />
+          </label>
+
+          <label className="text-sm text-zinc-300">
+            Category
+            <select
+              value={category}
+              onChange={(event) => setCategory(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-zinc-700 bg-black p-3 text-zinc-100"
+            >
+              {OBSERVATION_CATEGORIES.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+
+          <label className="text-sm text-zinc-300">
+            Severity
+            <select
+              value={severity}
+              onChange={(event) => setSeverity(event.target.value)}
+              className="mt-2 w-full rounded-xl border border-zinc-700 bg-black p-3 text-zinc-100"
+            >
+              {OBSERVATION_SEVERITIES.map((item) => (
+                <option key={item} value={item}>{item}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        <label className="block text-sm text-zinc-300">
+          What did you hear?
+          <textarea
+            required
+            rows={3}
+            maxLength={2000}
+            value={observation}
+            onChange={(event) => setObservation(event.target.value)}
+            placeholder="Describe the issue you heard while listening."
+            className="mt-2 w-full rounded-xl border border-zinc-700 bg-black p-3 text-zinc-100"
+          />
+        </label>
+
+        <label className="block text-sm text-zinc-300">
+          Suggested correction
+          <textarea
+            required
+            rows={3}
+            maxLength={2000}
+            value={suggestedAction}
+            onChange={(event) => setSuggestedAction(event.target.value)}
+            placeholder="Describe the production action to try."
+            className="mt-2 w-full rounded-xl border border-zinc-700 bg-black p-3 text-zinc-100"
+          />
+        </label>
+
+        <label className="flex items-start gap-3 text-sm text-zinc-300">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(event) => setConfirmed(event.target.checked)}
+            className="mt-1"
+          />
+          <span>
+            I personally listened to the recording and confirm
+            that this observation reflects what I heard.
+          </span>
+        </label>
+
+        {error ? (
+          <p role="alert" className="text-sm text-red-300">{error}</p>
+        ) : null}
+
+        <button
+          type="submit"
+          disabled={!confirmed}
+          className="rounded-xl bg-white px-5 py-3 font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Add Confirmed Observation
+        </button>
+      </form>
+
+      <div className="mt-8 space-y-3">
+        <h3 className="font-semibold text-zinc-100">
+          Confirmed Listening Observations ({entries.length})
+        </h3>
+
+        {entries.length === 0 ? (
+          <p className="text-sm text-zinc-500">
+            No producer-confirmed observations recorded yet.
+          </p>
+        ) : (
+          entries.map((entry) => (
+            <article
+              key={entry.id}
+              className="rounded-2xl border border-zinc-800 bg-black p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-zinc-100">
+                  {Math.floor(entry.timestampSeconds / 60)}:
+                  {String(entry.timestampSeconds % 60).padStart(2, "0")}
+                  {" · "}{entry.category}{" · "}{entry.severity}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => removeObservation(entry.id)}
+                  className="text-sm text-zinc-400 hover:text-white"
+                >
+                  Remove
+                </button>
+              </div>
+
+              <p className="mt-3 text-sm text-zinc-200">
+                {entry.observation}
+              </p>
+
+              <p className="mt-2 text-sm text-zinc-400">
+                Suggested correction: {entry.suggestedAction}
+              </p>
+
+              <p className="mt-3 text-xs text-zinc-500">
+                Producer-confirmed listening evidence
+              </p>
+            </article>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}

@@ -1,3 +1,4 @@
+import { sanitizeStoredProducerObservations } from "../listening/producerObservations.js";
 // SoulFrame V5.4.8 - Browser-local session persistence and backup helpers.
 // Keep existing storage keys and backup format for backwards compatibility.
 import { defaultProjectSession } from "../core/projectDefaults.js";
@@ -50,9 +51,9 @@ export function saveSavedProjects(projects) {
     // Ignore local storage failures so the app keeps working.
   }
 }
-export function buildSavedProjectRecord(projectSession, reviewMode, selectedPreset) {
+export function buildSavedProjectRecord(projectSession, reviewMode, selectedPreset, producerObservations) {
   const now = new Date().toISOString();
-  return {
+  const record = {
     id: `soulframe-${Date.now()}`,
     projectSession,
     reviewMode,
@@ -62,6 +63,12 @@ export function buildSavedProjectRecord(projectSession, reviewMode, selectedPres
     client: getSessionValue(projectSession, "clientName"),
     stage: getSessionValue(projectSession, "currentStage"),
   };
+
+  if (producerObservations !== undefined) {
+    record.producerObservations = sanitizeStoredProducerObservations(producerObservations);
+  }
+
+  return record;
 }
 export function buildSavedProjectsBackup(savedProjects) {
   return JSON.stringify(
