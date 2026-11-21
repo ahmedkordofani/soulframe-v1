@@ -68,6 +68,7 @@ import {
 } from "./session/sessionStorage";
 import { useProjectSessions } from "./session/useProjectSessions";
 import ProducerListeningReviewPanel from "./listening/ProducerListeningReviewPanel";
+import ProducerRevisionTasksSection from "./listening/ProducerRevisionTasksSection";
 import { sanitizeStoredProducerObservations } from "./listening/producerObservations.js";
 import {
   buildV42ReportContext,
@@ -5932,7 +5933,7 @@ function SectionReviewNotesPanel({ draftAnalysis, humanizedAnalysis, reviewMode 
   );
 }
 
-function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewMode, projectSession }) {
+function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewMode, projectSession, producerObservations }) {
   const [noteTone, setNoteTone] = useState("producer");
   const [copyActionStatus, setCopyActionStatus] = useState("Copy Client Plan");
   const [downloadActionStatus, setDownloadActionStatus] = useState("Download Client Plan");
@@ -6001,7 +6002,9 @@ function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewM
             </article>
           ))}
         </div>
-      </CardContent>
+
+        {noteTone === "producer" ? <ProducerRevisionTasksSection observations={producerObservations} mode="actions" /> : null}
+</CardContent>
     </Card>
   );
 }
@@ -6122,7 +6125,7 @@ function SessionSummaryCard({ projectSession, draftAnalysis, humanizedAnalysis, 
   );
 }
 
-function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humanizedAnalysis, reviewMode }) {
+function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humanizedAnalysis, reviewMode, producerObservations }) {
   const [copyStatus, setCopyStatus] = useState("Copy Revision Checklist");
   const [downloadStatus, setDownloadStatus] = useState("Download Revision Checklist");
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
@@ -6171,7 +6174,9 @@ function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humaniz
             </div>
           ))}
         </div>
-      </CardContent>
+
+        <ProducerRevisionTasksSection observations={producerObservations} mode="checklist" />
+</CardContent>
     </Card>
   );
 }
@@ -6355,10 +6360,10 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} />
       <HumanizationPriorityPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <SectionReviewNotesPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      <HumanizationActionPlanPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} />
+      <HumanizationActionPlanPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} producerObservations={producerObservations} />
       <HumanizationDeltaPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <SessionSummaryCard projectSession={projectSession} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} selectedPreset={selectedPreset} />
-      <RevisionChecklistPanel projectSession={projectSession} report={report} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+      <RevisionChecklistPanel projectSession={projectSession} report={report} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} producerObservations={producerObservations} />
       <DeliveryChecklist draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} />
 
       <Panel title={reviewMode === "compare" ? "Sample Next-Pass Priorities - Demo Preset" : "Sample Fix Priorities - Demo Preset"} subtitle="Illustrative revision ideas from the selected demo preset. Verify by listening before applying."><div className="space-y-3">{report.priorities.map((priority, index) => <div key={priority} className="flex gap-3 rounded-2xl border border-zinc-800 bg-black p-4"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-zinc-100">{index + 1}</span><p className="text-sm text-zinc-200">{priority}</p></div>)}</div></Panel>
