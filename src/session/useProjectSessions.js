@@ -57,8 +57,8 @@ export function useProjectSessions({ demoPresets, onPresetApplied }) {
     setSavedProjects((current) => [record, ...current].slice(0, 24));
   }
 
-  function saveProjectSnapshot(producerObservations) {
-    const record = buildSavedProjectRecord(projectSession, reviewMode, selectedPreset, producerObservations);
+  function saveProjectSnapshot(producerObservations, producerRevisionProgress) {
+    const record = buildSavedProjectRecord(projectSession, reviewMode, selectedPreset, producerObservations, producerRevisionProgress);
     setSavedProjects((current) => [record, ...current].slice(0, 12));
   }
 

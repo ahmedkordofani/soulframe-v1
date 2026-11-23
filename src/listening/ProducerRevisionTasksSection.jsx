@@ -1,4 +1,5 @@
 import { buildProducerRevisionTasks } from "./producerRevisionTasks.js";
+import { getProducerRevisionStatus } from "./producerRevisionProgress.js";
 
 /**
  * Producer-only presentation of human-confirmed revision tasks.
@@ -7,6 +8,8 @@ import { buildProducerRevisionTasks } from "./producerRevisionTasks.js";
 export default function ProducerRevisionTasksSection({
   observations,
   mode = "actions",
+  progress = [],
+  onProgressChange,
 }) {
   const tasks = buildProducerRevisionTasks(observations);
 
@@ -66,6 +69,48 @@ export default function ProducerRevisionTasksSection({
                 </p>
               </>
             )}
+
+            {typeof onProgressChange === "function" ? (
+              <div className="mt-4 border-t border-zinc-800 pt-4">
+                <label className="block text-xs font-medium text-zinc-300">
+                  Revision progress
+                  <select
+                    className="mt-2 block w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-zinc-100"
+                    aria-label={`Revision status: ${task.timestamp} ${task.category}`}
+                    value={getProducerRevisionStatus(
+                      progress,
+                      observations,
+                      task.id
+                    ) ?? "pending"}
+                    onChange={(event) => {
+                      const nextStatus = event.target.value;
+                      const verifying = nextStatus === "verified";
+
+                      if (
+                        verifying &&
+                        !window.confirm(
+                          "Confirm you listened again and personally verified this correction."
+                        )
+                      ) {
+                        return;
+                      }
+
+                      onProgressChange(task.id, nextStatus, {
+                        verifiedByProducer: verifying,
+                      });
+                    }}
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="in-progress">In Progress</option>
+                    <option value="needs-review">Needs Review</option>
+                    <option value="verified">Verified</option>
+                  </select>
+                </label>
+                <p className="mt-2 text-xs text-zinc-500">
+                  Verified means you personally checked the correction.
+                </p>
+              </div>
+            ) : null}
 
             <p className="mt-3 text-xs text-zinc-500">
               Producer-confirmed listening evidence

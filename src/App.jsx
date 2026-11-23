@@ -70,6 +70,7 @@ import { useProjectSessions } from "./session/useProjectSessions";
 import ProducerListeningReviewPanel from "./listening/ProducerListeningReviewPanel";
 import ProducerRevisionTasksSection from "./listening/ProducerRevisionTasksSection";
 import { sanitizeStoredProducerObservations } from "./listening/producerObservations.js";
+import { sanitizeProducerRevisionProgress, updateProducerRevisionProgress } from "./listening/producerRevisionProgress.js";
 import {
   buildV42ReportContext,
   buildV42SmarterReportText,
@@ -5933,7 +5934,7 @@ function SectionReviewNotesPanel({ draftAnalysis, humanizedAnalysis, reviewMode 
   );
 }
 
-function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewMode, projectSession, producerObservations }) {
+function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewMode, projectSession, producerObservations, producerRevisionProgress, onProducerRevisionProgressChange }) {
   const [noteTone, setNoteTone] = useState("producer");
   const [copyActionStatus, setCopyActionStatus] = useState("Copy Client Plan");
   const [downloadActionStatus, setDownloadActionStatus] = useState("Download Client Plan");
@@ -6003,7 +6004,7 @@ function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewM
           ))}
         </div>
 
-        {noteTone === "producer" ? <ProducerRevisionTasksSection observations={producerObservations} mode="actions" /> : null}
+        {noteTone === "producer" ? <ProducerRevisionTasksSection observations={producerObservations} progress={producerRevisionProgress} onProgressChange={onProducerRevisionProgressChange} mode="actions" /> : null}
 </CardContent>
     </Card>
   );
@@ -6125,7 +6126,7 @@ function SessionSummaryCard({ projectSession, draftAnalysis, humanizedAnalysis, 
   );
 }
 
-function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humanizedAnalysis, reviewMode, producerObservations }) {
+function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humanizedAnalysis, reviewMode, producerObservations, producerRevisionProgress, onProducerRevisionProgressChange }) {
   const [copyStatus, setCopyStatus] = useState("Copy Revision Checklist");
   const [downloadStatus, setDownloadStatus] = useState("Download Revision Checklist");
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
@@ -6175,7 +6176,7 @@ function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humaniz
           ))}
         </div>
 
-        <ProducerRevisionTasksSection observations={producerObservations} mode="checklist" />
+        <ProducerRevisionTasksSection observations={producerObservations} progress={producerRevisionProgress} onProgressChange={onProducerRevisionProgressChange} mode="checklist" />
 </CardContent>
     </Card>
   );
@@ -6237,7 +6238,7 @@ function DeliveryChecklist({ draftAnalysis, humanizedAnalysis, reviewMode, proje
   );
 }
 
-function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, selectedPreset, producerObservations, onProducerObservationsChange }) {
+function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, selectedPreset, producerObservations, onProducerObservationsChange, producerRevisionProgress, onProducerRevisionProgressChange }) {
   const scoreLabel = useMemo(() => getScoreLabel(report.score), [report.score]);
   const audioContext = useMemo(() => ({ draftMetadata: draftAudioMetadata, humanizedMetadata: humanizedAudioMetadata, draftAnalysis: draftAudioAnalysis, humanizedAnalysis: humanizedAudioAnalysis }), [draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis]);
   const [clientUpdateDraft, setClientUpdateDraft] = useState(() => ({
@@ -6360,10 +6361,10 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} />
       <HumanizationPriorityPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <SectionReviewNotesPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      <HumanizationActionPlanPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} producerObservations={producerObservations} />
+      <HumanizationActionPlanPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} producerObservations={producerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={onProducerRevisionProgressChange} />
       <HumanizationDeltaPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <SessionSummaryCard projectSession={projectSession} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} selectedPreset={selectedPreset} />
-      <RevisionChecklistPanel projectSession={projectSession} report={report} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} producerObservations={producerObservations} />
+      <RevisionChecklistPanel projectSession={projectSession} report={report} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} producerObservations={producerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={onProducerRevisionProgressChange} />
       <DeliveryChecklist draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} />
 
       <Panel title={reviewMode === "compare" ? "Sample Next-Pass Priorities - Demo Preset" : "Sample Fix Priorities - Demo Preset"} subtitle="Illustrative revision ideas from the selected demo preset. Verify by listening before applying."><div className="space-y-3">{report.priorities.map((priority, index) => <div key={priority} className="flex gap-3 rounded-2xl border border-zinc-800 bg-black p-4"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-zinc-100">{index + 1}</span><p className="text-sm text-zinc-200">{priority}</p></div>)}</div></Panel>
@@ -6461,20 +6462,33 @@ export default function SoulFrameDraftReviewV2() {
 
   // V6.5: observations belong to local project snapshots, not hosted metadata.
   const [producerObservations, setProducerObservations] = useState([]);
+  const [producerRevisionProgress, setProducerRevisionProgress] = useState([]);
+
+  function handleProducerRevisionProgressChange(observationId, status, options) {
+    const updatedAt = new Date().toISOString();
+    setProducerRevisionProgress((current) =>
+      updateProducerRevisionProgress(current, producerObservations, observationId, status, {
+        ...options,
+        updatedAt,
+      })
+    );
+  }
 
   function saveProjectSnapshot() {
-    saveProjectSnapshotBase(producerObservations);
+    saveProjectSnapshotBase(producerObservations, producerRevisionProgress);
   }
 
   function resetProjectSession() {
     resetProjectSessionBase();
     setProducerObservations([]);
+    setProducerRevisionProgress([]);
   }
 
   function applyDemoPreset(presetKey) {
     if (!demoPresets[presetKey]) return;
     applyDemoPresetBase(presetKey);
     setProducerObservations([]);
+    setProducerRevisionProgress([]);
   }
 
   function loadSavedProjectSnapshot(projectId) {
@@ -6485,12 +6499,19 @@ export default function SoulFrameDraftReviewV2() {
       savedProject.producerObservations
     );
 
+    const restoredProgress = sanitizeProducerRevisionProgress(
+      savedProject.producerRevisionProgress,
+      restoredObservations
+    );
+
     loadSavedProjectSnapshotBase(projectId);
     setProducerObservations(restoredObservations);
+    setProducerRevisionProgress(restoredProgress);
   }
   // Used by BOTH cloud metadata and the existing local API. Audio remains in the browser.
   function applyStoredProject(record) {
     setProducerObservations([]);
+    setProducerRevisionProgress([]);
     setProjectSession({ ...defaultProjectSession, ...record.projectSession });
     setReviewMode(record.reviewMode === "compare" ? "compare" : "draft");
     setSelectedPreset(draftReports[record.selectedPreset] ? record.selectedPreset : "marcel");
@@ -6560,7 +6581,7 @@ export default function SoulFrameDraftReviewV2() {
           <ProjectIntake projectSession={projectSession} setProjectSession={setProjectSession} selectedReport={selectedReport} resetProjectSession={resetProjectSession} saveProjectSnapshot={saveProjectSnapshot} savedProjectsCount={savedProjects.length} applyDemoPreset={applyDemoPreset} saveDemoPresetAsProject={saveDemoPresetAsProject} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <ReviewSetupPanel reviewMode={reviewMode} setReviewMode={setReviewMode} draftFile={draftFile} humanizedFile={humanizedFile} draftAudioUrl={draftAudioUrl} humanizedAudioUrl={humanizedAudioUrl} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} handleDraftFileChange={handleDraftFileChange} handleHumanizedFileChange={handleHumanizedFileChange} selectedPreset={selectedPreset} setSelectedPreset={setSelectedPreset} handleRunAnalysis={handleRunAnalysis} testsPassed={testsPassed} />
-            {activeStep > 0 && activeStep < analysisSteps.length ? <AnalysisProgress activeStep={activeStep} /> : <ReportView report={selectedReport} reviewMode={reviewMode} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} selectedPreset={selectedPreset} producerObservations={producerObservations} onProducerObservationsChange={setProducerObservations} />}
+            {activeStep > 0 && activeStep < analysisSteps.length ? <AnalysisProgress activeStep={activeStep} /> : <ReportView report={selectedReport} reviewMode={reviewMode} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} selectedPreset={selectedPreset} producerObservations={producerObservations} onProducerObservationsChange={setProducerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={handleProducerRevisionProgressChange} />}
           </div>
         </div>
       )}
