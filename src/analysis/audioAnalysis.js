@@ -52,10 +52,44 @@ function buildInitialAudioMetadata(file) {
 
 function loadAudioDuration(audioUrl, setMetadata) {
   const audio = document.createElement("audio");
+  let finished = false;
+
+  const cleanup = () => {
+    if (finished) return;
+
+    finished = true;
+    audio.onloadedmetadata = null;
+    audio.onerror = null;
+    audio.removeAttribute("src");
+    audio.load();
+  };
+
   audio.preload = "metadata";
-  audio.onloadedmetadata = () => setMetadata((current) => (current ? { ...current, duration: audio.duration } : current));
-  audio.onerror = () => setMetadata((current) => (current ? { ...current, duration: Number.NaN } : current));
+
+  audio.onloadedmetadata = () => {
+    if (finished) return;
+
+    const duration = audio.duration;
+    cleanup();
+
+    setMetadata((current) =>
+      current ? { ...current, duration } : current
+    );
+  };
+
+  audio.onerror = () => {
+    if (finished) return;
+
+    cleanup();
+
+    setMetadata((current) =>
+      current ? { ...current, duration: Number.NaN } : current
+    );
+  };
+
   audio.src = audioUrl;
+
+  return cleanup;
 }
 
 function amplitudeToDb(amplitude) {
@@ -89,22 +123,28 @@ function getTextureStabilityLabel(textureMovement) {
   return "Stable";
 }
 
-async function loadAudioHealthCheck(audioUrl, setAnalysis) {
+async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
+  let audioContext = null;
   try {
+    if (signal?.aborted) return;
     setAnalysis({ status: "Analyzing audio..." });
-    const response = await fetch(audioUrl);
+    const response = await fetch(audioUrl, { signal });
+    if (signal?.aborted) return;
     const arrayBuffer = await response.arrayBuffer();
+    if (signal?.aborted) return;
     const sourceWav = parseWavSourceMetadata(arrayBuffer);
     const sourcePcm16Peak = measurePcm16SourcePeak(arrayBuffer);
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    const audioContext = new AudioContextClass();
+    audioContext = new AudioContextClass();
     const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+    if (signal?.aborted) return;
     const {
       peak, rms, dynamicRange, brightnessScore, zeroCrossingRate, textureMovement,
     } = measureAudioBuffer(audioBuffer);
     const stereoBalance = measureStereoBalance(audioBuffer);
     const stereoCorrelation = measureStereoCorrelation(audioBuffer);
 
+    if (signal?.aborted) return;
     setAnalysis({
       status: "Ready",
       sampleRate: audioBuffer.sampleRate,
@@ -126,9 +166,18 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis) {
       textureMovement,
       textureStability: getTextureStabilityLabel(textureMovement),
     });
-    audioContext.close();
   } catch {
-    setAnalysis({ status: "Unavailable" });
+    if (!signal?.aborted) {
+      setAnalysis({ status: "Unavailable" });
+    }
+  } finally {
+    if (audioContext) {
+      try {
+        await audioContext.close();
+      } catch {
+        // Cleanup is best-effort; preserve the analysis result.
+      }
+    }
   }
 }
 

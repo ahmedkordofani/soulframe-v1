@@ -186,14 +186,16 @@ test("original recording guards duration and analysis", () => {
   );
 
   assert.match(source, /createGuardedStateSetter/);
+  assert.match(source, /const guardedDuration = \(update\) =>/);
+  assert.match(source, /guardedMetadata\(update\)/);
   assert.match(source, /draftFingerprintRequestRef/);
   assert.match(
     source,
-    /loadAudioDuration\(nextUrl, guardedMetadata\)/
+    /loadAudioDuration\(\s*nextUrl,\s*guardedDuration\s*\)/
   );
   assert.match(
     source,
-    /loadAudioHealthCheck\(nextUrl, guardedAnalysis\)/
+    /loadAudioHealthCheck\(\s*nextUrl,\s*guardedAnalysis,\s*controller\.signal\s*\)/
   );
 });
 
@@ -204,13 +206,15 @@ test("revised recording guards duration and analysis", () => {
   );
 
   assert.match(source, /createGuardedStateSetter/);
+  assert.match(source, /const guardedDuration = \(update\) =>/);
+  assert.match(source, /guardedMetadata\(update\)/);
   assert.match(source, /revisedFingerprintRequestRef/);
   assert.match(
     source,
-    /loadAudioDuration\(nextUrl, guardedMetadata\)/
+    /loadAudioDuration\(\s*nextUrl,\s*guardedDuration\s*\)/
   );
   assert.match(
     source,
-    /loadAudioHealthCheck\(nextUrl, guardedAnalysis\)/
+    /loadAudioHealthCheck\(\s*nextUrl,\s*guardedAnalysis,\s*controller\.signal\s*\)/
   );
 });

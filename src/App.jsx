@@ -6482,6 +6482,10 @@ export default function SoulFrameDraftReviewV2() {
   const [producerBeforeAfterVerifications, setProducerBeforeAfterVerifications] = useState([]);
   const draftFingerprintRequestRef = useRef(0);
   const revisedFingerprintRequestRef = useRef(0);
+  const draftDurationCleanupRef = useRef(null);
+  const revisedDurationCleanupRef = useRef(null);
+  const draftAudioAnalysisControllerRef = useRef(null);
+  const revisedAudioAnalysisControllerRef = useRef(null);
 
   function handleProducerBeforeAfterVerificationChange(record) {
     setProducerBeforeAfterVerifications((current) =>
@@ -6508,12 +6512,32 @@ export default function SoulFrameDraftReviewV2() {
     saveProjectSnapshotBase(producerObservations, producerRevisionProgress, producerBeforeAfterVerifications);
   }
 
+  function cancelPendingDurationLoad(ref) {
+    const cleanup = ref.current;
+    ref.current = null;
+
+    if (typeof cleanup === "function") {
+      cleanup();
+    }
+  }
+  function cancelPendingAudioAnalysis(ref) {
+    const controller = ref.current;
+    ref.current = null;
+
+    if (controller) {
+      controller.abort();
+    }
+  }
   function invalidateFingerprintRequests() {
     draftFingerprintRequestRef.current += 1;
     revisedFingerprintRequestRef.current += 1;
   }
 
   function clearLoadedAudioForProjectSwitch() {
+    cancelPendingDurationLoad(draftDurationCleanupRef);
+    cancelPendingDurationLoad(revisedDurationCleanupRef);
+    cancelPendingAudioAnalysis(draftAudioAnalysisControllerRef);
+    cancelPendingAudioAnalysis(revisedAudioAnalysisControllerRef);
     invalidateFingerprintRequests();
     setDraftFile("");
     setHumanizedFile("");
@@ -6568,6 +6592,10 @@ export default function SoulFrameDraftReviewV2() {
   }
   // Used by BOTH cloud metadata and the existing local API. Audio remains in the browser.
   function applyStoredProject(record) {
+    cancelPendingDurationLoad(draftDurationCleanupRef);
+    cancelPendingDurationLoad(revisedDurationCleanupRef);
+    cancelPendingAudioAnalysis(draftAudioAnalysisControllerRef);
+    cancelPendingAudioAnalysis(revisedAudioAnalysisControllerRef);
     invalidateFingerprintRequests();
     setProducerObservations([]);
     setProducerRevisionProgress([]);
@@ -6608,6 +6636,8 @@ export default function SoulFrameDraftReviewV2() {
   function handleDraftFileChange(event) {
     const file = event.target.files && event.target.files[0];
     const requestId = ++draftFingerprintRequestRef.current;
+    cancelPendingDurationLoad(draftDurationCleanupRef);
+    cancelPendingAudioAnalysis(draftAudioAnalysisControllerRef);
     const nextUrl = file ? URL.createObjectURL(file) : "";
     setDraftFile(file ? file.name : "");
     setDraftAudioMetadata(file ? { ...buildInitialAudioMetadata(file), sha256Status: "pending" } : null);
@@ -6625,8 +6655,26 @@ export default function SoulFrameDraftReviewV2() {
         setDraftAudioAnalysis, isCurrent
       );
 
-      loadAudioDuration(nextUrl, guardedMetadata);
-      void loadAudioHealthCheck(nextUrl, guardedAnalysis);
+      const guardedDuration = (update) => {
+        guardedMetadata(update);
+        if (isCurrent()) {
+          draftDurationCleanupRef.current = null;
+        }
+      };
+
+      draftDurationCleanupRef.current = loadAudioDuration(
+        nextUrl, guardedDuration
+      );
+      const controller = new AbortController();
+      draftAudioAnalysisControllerRef.current = controller;
+
+      void loadAudioHealthCheck(
+        nextUrl, guardedAnalysis, controller.signal
+      ).finally(() => {
+        if (draftAudioAnalysisControllerRef.current === controller) {
+          draftAudioAnalysisControllerRef.current = null;
+        }
+      });
     }
     if (file) {
       void applyAudioFingerprint(
@@ -6640,6 +6688,8 @@ export default function SoulFrameDraftReviewV2() {
   function handleHumanizedFileChange(event) {
     const file = event.target.files && event.target.files[0];
     const requestId = ++revisedFingerprintRequestRef.current;
+    cancelPendingDurationLoad(revisedDurationCleanupRef);
+    cancelPendingAudioAnalysis(revisedAudioAnalysisControllerRef);
     const nextUrl = file ? URL.createObjectURL(file) : "";
     setHumanizedFile(file ? file.name : "");
     setHumanizedAudioMetadata(file ? { ...buildInitialAudioMetadata(file), sha256Status: "pending" } : null);
@@ -6657,8 +6707,26 @@ export default function SoulFrameDraftReviewV2() {
         setHumanizedAudioAnalysis, isCurrent
       );
 
-      loadAudioDuration(nextUrl, guardedMetadata);
-      void loadAudioHealthCheck(nextUrl, guardedAnalysis);
+      const guardedDuration = (update) => {
+        guardedMetadata(update);
+        if (isCurrent()) {
+          revisedDurationCleanupRef.current = null;
+        }
+      };
+
+      revisedDurationCleanupRef.current = loadAudioDuration(
+        nextUrl, guardedDuration
+      );
+      const controller = new AbortController();
+      revisedAudioAnalysisControllerRef.current = controller;
+
+      void loadAudioHealthCheck(
+        nextUrl, guardedAnalysis, controller.signal
+      ).finally(() => {
+        if (revisedAudioAnalysisControllerRef.current === controller) {
+          revisedAudioAnalysisControllerRef.current = null;
+        }
+      });
     }
     if (file) {
       void applyAudioFingerprint(
