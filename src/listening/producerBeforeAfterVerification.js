@@ -26,7 +26,7 @@ function validTimestamp(value) {
   );
 }
 
-function cleanAudioReference(value) {
+export function cleanAudioReference(value) {
   if (!value || typeof value !== "object" ||
       Array.isArray(value)) {
     throw new TypeError("Recording metadata is required.");
@@ -42,10 +42,21 @@ function cleanAudioReference(value) {
     throw new TypeError("Invalid recording metadata.");
   }
 
-  return {
-    name,
-    size: value.size,
-  };
+  const sha256 = value.sha256;
+
+  if (
+    sha256 !== undefined &&
+    (typeof sha256 !== "string" ||
+      !/^[a-f0-9]{64}$/.test(sha256))
+  ) {
+    throw new TypeError(
+      "Invalid recording SHA-256 fingerprint."
+    );
+  }
+
+  return sha256 === undefined
+    ? { name, size: value.size }
+    : { name, size: value.size, sha256 };
 }
 
 function cleanNote(value) {

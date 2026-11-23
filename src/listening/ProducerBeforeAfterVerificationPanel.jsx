@@ -1,5 +1,8 @@
 import { useRef, useState } from "react";
-import { getRecordingReconnectionStatus } from "./recordingReconnection.js";
+import {
+  getRecordingReconnectionStatus,
+  isAudioFingerprintReady,
+} from "./recordingReconnection.js";
 
 import {
   buildProducerRevisionTasks,
@@ -25,6 +28,11 @@ const OUTCOME_LABELS = {
 
 const RECONNECTION_MESSAGES = {
   "metadata-match": "Filename and size match the saved reference.",
+  "fingerprint-match": "SHA-256 fingerprint matches the saved recording.",
+  "fingerprint-mismatch": "SHA-256 fingerprint differs. Saved assessment preserved.",
+  "fingerprint-pending": "Fingerprint calculation is still running.",
+  "fingerprint-unavailable": "Fingerprint unavailable. Cannot verify this recording.",
+  "fingerprint-invalid-reference": "Saved fingerprint is invalid.",
   "metadata-mismatch": "Recording metadata differs. Saved assessment preserved.",
   "not-loaded": "Not connected. Select this recording in Before / After mode.",
   "no-saved-reference": "No saved recording reference.",
@@ -128,9 +136,12 @@ function VerificationEditor({
       )
     : "no-saved-reference";
 
+  const fingerprintsReady =
+    isAudioFingerprintReady(originalMetadata) &&
+    isAudioFingerprintReady(revisedMetadata);
   const savedRecordingMatch = !existing || (
-    originalConnection === "metadata-match" &&
-    revisedConnection === "metadata-match"
+    ["metadata-match", "fingerprint-match"].includes(originalConnection) &&
+    ["metadata-match", "fingerprint-match"].includes(revisedConnection)
   );
 
   const recordingsReady = Boolean(
@@ -146,6 +157,7 @@ function VerificationEditor({
 
   const canSave = Boolean(
     recordingsReady &&
+    fingerprintsReady &&
     savedRecordingMatch &&
     confirmed &&
     beforeNote.trim() &&
@@ -163,10 +175,12 @@ function VerificationEditor({
           originalAudio: {
             name: originalMetadata.name,
             size: originalMetadata.size,
+            sha256: originalMetadata.sha256,
           },
           revisedAudio: {
             name: revisedMetadata.name,
             size: revisedMetadata.size,
+            sha256: revisedMetadata.sha256,
           },
           beforeNote,
           afterNote,
@@ -236,12 +250,29 @@ function VerificationEditor({
           <p className="break-all text-xs text-zinc-400">
             Saved revision: {existing.revisedAudio.name}
           </p>
-          <p className="mt-2 text-xs text-amber-300">
-            Matching filenames and sizes do not prove identical audio.
-            Listen again before recording a new assessment.
-            Existing evidence remains preserved.
-          </p>
+          {originalConnection === "fingerprint-match" &&
+          revisedConnection === "fingerprint-match" ? (
+            <p className="mt-2 text-xs text-emerald-300">
+              Both recordings match their saved SHA-256 fingerprints.
+              This confirms file-content integrity against the saved
+              references, not musical improvement. Listening conclusions
+              remain producer judgments.
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-amber-300">
+              Audio identity is not fully fingerprint-verified.
+              Matching filenames and sizes alone cannot establish
+              file identity. Existing producer evidence is preserved.
+            </p>
+          )}
         </div>
+      ) : null}
+      {recordingsReady && !fingerprintsReady ? (
+        <p className="text-sm text-amber-300">
+          SHA-256 fingerprinting is pending or unavailable.
+          Recording a new comparison requires fingerprints
+          for both audio files.
+        </p>
       ) : null}
       {!recordingsReady ? (
         <p className="text-sm text-amber-300">

@@ -70,6 +70,8 @@ import { useProjectSessions } from "./session/useProjectSessions";
 import ProducerListeningReviewPanel from "./listening/ProducerListeningReviewPanel";
 import ProducerRevisionTasksSection from "./listening/ProducerRevisionTasksSection";
 import ProducerBeforeAfterVerificationPanel from "./listening/ProducerBeforeAfterVerificationPanel";
+import { applyAudioFingerprint } from "./listening/audioFingerprintUpload.js";
+import { createGuardedStateSetter } from "./listening/guardedAudioState.js";
 import { sanitizeProducerBeforeAfterVerifications, upsertProducerBeforeAfterVerification } from "./listening/producerBeforeAfterVerification.js";
 import { sanitizeStoredProducerObservations } from "./listening/producerObservations.js";
 import { sanitizeProducerRevisionProgress, updateProducerRevisionProgress } from "./listening/producerRevisionProgress.js";
@@ -6478,6 +6480,8 @@ export default function SoulFrameDraftReviewV2() {
   const [producerObservations, setProducerObservations] = useState([]);
   const [producerRevisionProgress, setProducerRevisionProgress] = useState([]);
   const [producerBeforeAfterVerifications, setProducerBeforeAfterVerifications] = useState([]);
+  const draftFingerprintRequestRef = useRef(0);
+  const revisedFingerprintRequestRef = useRef(0);
 
   function handleProducerBeforeAfterVerificationChange(record) {
     setProducerBeforeAfterVerifications((current) =>
@@ -6504,8 +6508,26 @@ export default function SoulFrameDraftReviewV2() {
     saveProjectSnapshotBase(producerObservations, producerRevisionProgress, producerBeforeAfterVerifications);
   }
 
+  function invalidateFingerprintRequests() {
+    draftFingerprintRequestRef.current += 1;
+    revisedFingerprintRequestRef.current += 1;
+  }
+
+  function clearLoadedAudioForProjectSwitch() {
+    invalidateFingerprintRequests();
+    setDraftFile("");
+    setHumanizedFile("");
+    setDraftAudioUrl("");
+    setHumanizedAudioUrl("");
+    setDraftAudioMetadata(null);
+    setHumanizedAudioMetadata(null);
+    setDraftAudioAnalysis(null);
+    setHumanizedAudioAnalysis(null);
+  }
+
   function resetProjectSession() {
     resetProjectSessionBase();
+    clearLoadedAudioForProjectSwitch();
     setProducerObservations([]);
     setProducerRevisionProgress([]);
     setProducerBeforeAfterVerifications([]);
@@ -6514,6 +6536,7 @@ export default function SoulFrameDraftReviewV2() {
   function applyDemoPreset(presetKey) {
     if (!demoPresets[presetKey]) return;
     applyDemoPresetBase(presetKey);
+    clearLoadedAudioForProjectSwitch();
     setProducerObservations([]);
     setProducerRevisionProgress([]);
     setProducerBeforeAfterVerifications([]);
@@ -6533,6 +6556,7 @@ export default function SoulFrameDraftReviewV2() {
     );
 
     loadSavedProjectSnapshotBase(projectId);
+    clearLoadedAudioForProjectSwitch();
     setProducerObservations(restoredObservations);
     const restoredComparisons = sanitizeProducerBeforeAfterVerifications(
       savedProject.producerBeforeAfterVerifications,
@@ -6544,6 +6568,7 @@ export default function SoulFrameDraftReviewV2() {
   }
   // Used by BOTH cloud metadata and the existing local API. Audio remains in the browser.
   function applyStoredProject(record) {
+    invalidateFingerprintRequests();
     setProducerObservations([]);
     setProducerRevisionProgress([]);
     setProducerBeforeAfterVerifications([]);
@@ -6582,22 +6607,66 @@ export default function SoulFrameDraftReviewV2() {
 
   function handleDraftFileChange(event) {
     const file = event.target.files && event.target.files[0];
+    const requestId = ++draftFingerprintRequestRef.current;
     const nextUrl = file ? URL.createObjectURL(file) : "";
     setDraftFile(file ? file.name : "");
-    setDraftAudioMetadata(file ? buildInitialAudioMetadata(file) : null);
+    setDraftAudioMetadata(file ? { ...buildInitialAudioMetadata(file), sha256Status: "pending" } : null);
     setDraftAudioAnalysis(file ? { status: "Queued" } : null);
     setDraftAudioUrl((currentUrl) => { if (currentUrl) URL.revokeObjectURL(currentUrl); return nextUrl; });
-    if (file && nextUrl) { loadAudioDuration(nextUrl, setDraftAudioMetadata); loadAudioHealthCheck(nextUrl, setDraftAudioAnalysis); }
+    if (file && nextUrl) {
+      const isCurrent = () =>
+        draftFingerprintRequestRef.current === requestId;
+
+      const guardedMetadata = createGuardedStateSetter(
+        setDraftAudioMetadata, isCurrent
+      );
+
+      const guardedAnalysis = createGuardedStateSetter(
+        setDraftAudioAnalysis, isCurrent
+      );
+
+      loadAudioDuration(nextUrl, guardedMetadata);
+      void loadAudioHealthCheck(nextUrl, guardedAnalysis);
+    }
+    if (file) {
+      void applyAudioFingerprint(
+        file,
+        setDraftAudioMetadata,
+        () => draftFingerprintRequestRef.current === requestId
+      );
+    }
   }
 
   function handleHumanizedFileChange(event) {
     const file = event.target.files && event.target.files[0];
+    const requestId = ++revisedFingerprintRequestRef.current;
     const nextUrl = file ? URL.createObjectURL(file) : "";
     setHumanizedFile(file ? file.name : "");
-    setHumanizedAudioMetadata(file ? buildInitialAudioMetadata(file) : null);
+    setHumanizedAudioMetadata(file ? { ...buildInitialAudioMetadata(file), sha256Status: "pending" } : null);
     setHumanizedAudioAnalysis(file ? { status: "Queued" } : null);
     setHumanizedAudioUrl((currentUrl) => { if (currentUrl) URL.revokeObjectURL(currentUrl); return nextUrl; });
-    if (file && nextUrl) { loadAudioDuration(nextUrl, setHumanizedAudioMetadata); loadAudioHealthCheck(nextUrl, setHumanizedAudioAnalysis); }
+    if (file && nextUrl) {
+      const isCurrent = () =>
+        revisedFingerprintRequestRef.current === requestId;
+
+      const guardedMetadata = createGuardedStateSetter(
+        setHumanizedAudioMetadata, isCurrent
+      );
+
+      const guardedAnalysis = createGuardedStateSetter(
+        setHumanizedAudioAnalysis, isCurrent
+      );
+
+      loadAudioDuration(nextUrl, guardedMetadata);
+      void loadAudioHealthCheck(nextUrl, guardedAnalysis);
+    }
+    if (file) {
+      void applyAudioFingerprint(
+        file,
+        setHumanizedAudioMetadata,
+        () => revisedFingerprintRequestRef.current === requestId
+      );
+    }
   }
 
   const productView = (
