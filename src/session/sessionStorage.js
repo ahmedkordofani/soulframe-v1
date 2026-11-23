@@ -1,3 +1,4 @@
+import { sanitizeProducerBeforeAfterVerifications } from "../listening/producerBeforeAfterVerification.js";
 import { sanitizeProducerRevisionProgress } from "../listening/producerRevisionProgress.js";
 import { sanitizeStoredProducerObservations } from "../listening/producerObservations.js";
 // SoulFrame V5.4.8 - Browser-local session persistence and backup helpers.
@@ -52,7 +53,7 @@ export function saveSavedProjects(projects) {
     // Ignore local storage failures so the app keeps working.
   }
 }
-export function buildSavedProjectRecord(projectSession, reviewMode, selectedPreset, producerObservations, producerRevisionProgress) {
+export function buildSavedProjectRecord(projectSession, reviewMode, selectedPreset, producerObservations, producerRevisionProgress, producerBeforeAfterVerifications) {
   const now = new Date().toISOString();
   const record = {
     id: `soulframe-${Date.now()}`,
@@ -72,6 +73,13 @@ export function buildSavedProjectRecord(projectSession, reviewMode, selectedPres
   if (producerRevisionProgress !== undefined) {
     record.producerRevisionProgress = sanitizeProducerRevisionProgress(
       producerRevisionProgress,
+      record.producerObservations ?? []
+    );
+  }
+
+  if (producerBeforeAfterVerifications !== undefined) {
+    record.producerBeforeAfterVerifications = sanitizeProducerBeforeAfterVerifications(
+      producerBeforeAfterVerifications,
       record.producerObservations ?? []
     );
   }
