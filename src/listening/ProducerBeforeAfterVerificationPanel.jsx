@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { getRecordingReconnectionStatus } from "./recordingReconnection.js";
 
 import {
   buildProducerRevisionTasks,
@@ -22,6 +23,12 @@ const OUTCOME_LABELS = {
   inconclusive: "Inconclusive",
 };
 
+const RECONNECTION_MESSAGES = {
+  "metadata-match": "Filename and size match the saved reference.",
+  "metadata-mismatch": "Recording metadata differs. Saved assessment preserved.",
+  "not-loaded": "Not connected. Select this recording in Before / After mode.",
+  "no-saved-reference": "No saved recording reference.",
+};
 function RecordingPlayer({
   title,
   url,
@@ -109,6 +116,23 @@ function VerificationEditor({
   const [confirmed, setConfirmed] = useState(false);
   const [message, setMessage] = useState("");
 
+  const originalConnection = existing
+    ? getRecordingReconnectionStatus(
+        existing.originalAudio, originalMetadata, originalUrl
+      )
+    : "no-saved-reference";
+
+  const revisedConnection = existing
+    ? getRecordingReconnectionStatus(
+        existing.revisedAudio, revisedMetadata, revisedUrl
+      )
+    : "no-saved-reference";
+
+  const savedRecordingMatch = !existing || (
+    originalConnection === "metadata-match" &&
+    revisedConnection === "metadata-match"
+  );
+
   const recordingsReady = Boolean(
     originalUrl &&
     revisedUrl &&
@@ -122,6 +146,7 @@ function VerificationEditor({
 
   const canSave = Boolean(
     recordingsReady &&
+    savedRecordingMatch &&
     confirmed &&
     beforeNote.trim() &&
     afterNote.trim() &&
@@ -191,6 +216,33 @@ function VerificationEditor({
         />
       </div>
 
+      {existing ? (
+        <div
+          role="status"
+          className="rounded-xl border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-300"
+        >
+          <p className="font-semibold text-zinc-100">
+            Saved Audio Reconnection
+          </p>
+          <p className="mt-2">
+            Original: {RECONNECTION_MESSAGES[originalConnection]}
+          </p>
+          <p>
+            Revised: {RECONNECTION_MESSAGES[revisedConnection]}
+          </p>
+          <p className="mt-2 break-all text-xs text-zinc-400">
+            Saved original: {existing.originalAudio.name}
+          </p>
+          <p className="break-all text-xs text-zinc-400">
+            Saved revision: {existing.revisedAudio.name}
+          </p>
+          <p className="mt-2 text-xs text-amber-300">
+            Matching filenames and sizes do not prove identical audio.
+            Listen again before recording a new assessment.
+            Existing evidence remains preserved.
+          </p>
+        </div>
+      ) : null}
       {!recordingsReady ? (
         <p className="text-sm text-amber-300">
           Upload both recordings in Before / After mode before

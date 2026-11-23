@@ -6570,12 +6570,17 @@ export default function SoulFrameDraftReviewV2() {
     return () => window.clearTimeout(timer);
   }, [activeStep]);
 
-  useEffect(() => () => { if (draftAudioUrl) URL.revokeObjectURL(draftAudioUrl); if (humanizedAudioUrl) URL.revokeObjectURL(humanizedAudioUrl); }, [draftAudioUrl, humanizedAudioUrl]);
+  useEffect(() => () => {
+    if (draftAudioUrl) URL.revokeObjectURL(draftAudioUrl);
+  }, [draftAudioUrl]);
+
+  useEffect(() => () => {
+    if (humanizedAudioUrl) URL.revokeObjectURL(humanizedAudioUrl);
+  }, [humanizedAudioUrl]);
 
   function handleRunAnalysis() { setActiveStep(1); }
 
   function handleDraftFileChange(event) {
-    setProducerBeforeAfterVerifications([]);
     const file = event.target.files && event.target.files[0];
     const nextUrl = file ? URL.createObjectURL(file) : "";
     setDraftFile(file ? file.name : "");
@@ -6586,7 +6591,6 @@ export default function SoulFrameDraftReviewV2() {
   }
 
   function handleHumanizedFileChange(event) {
-    setProducerBeforeAfterVerifications([]);
     const file = event.target.files && event.target.files[0];
     const nextUrl = file ? URL.createObjectURL(file) : "";
     setHumanizedFile(file ? file.name : "");
