@@ -570,7 +570,7 @@ export function buildV42BeforeAfterExplanation(draftAnalysis = null, humanizedAn
     mainExplanation: improvements[0],
     producerFocus: improvements,
     clientSafeLine: improved
-      ? "The humanized version improves the main listening risks while keeping the explanation client-safe and easy to understand."
+      ? "The measured indicators suggest reduced technical risk in the humanized version. Musical improvement still requires producer confirmation by ear."
       : "The comparison shows that another focused pass may be needed before presenting the edit as a clear improvement.",
   };
 }

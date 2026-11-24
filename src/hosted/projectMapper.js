@@ -28,7 +28,7 @@ export function toHostedProjectInsert(payload) {
     throw new TypeError('Expected project metadata only. Audio and arbitrary fields are not accepted.');
   }
   const session = payload.projectSession;
-  if (!plain(session) || Object.keys(session).some((key) => !(key in HOSTED_PROJECT_COLUMNS))) {
+  if (!plain(session) || Object.keys(session).some((key) => !Object.hasOwn(HOSTED_PROJECT_COLUMNS, key))) {
     throw new TypeError('Unsupported projectSession field');
   }
   const name = session.projectName;

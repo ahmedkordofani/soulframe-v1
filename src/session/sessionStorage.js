@@ -86,6 +86,52 @@ export function buildSavedProjectRecord(projectSession, reviewMode, selectedPres
 
   return record;
 }
+/**
+ * SoulFrame V7.2 - Validate producer evidence at backup boundaries.
+ * Preserve legacy project fields and optional evidence properties.
+ * Never promote unconfirmed observations or unrelated comparisons.
+ */
+export function sanitizeSavedProjectEvidence(record) {
+  if (
+    !record ||
+    typeof record !== "object" ||
+    Array.isArray(record)
+  ) {
+    return record;
+  }
+
+  const next = { ...record };
+
+  const hasField = (key) =>
+    Object.prototype.hasOwnProperty.call(record, key);
+
+  const observations = sanitizeStoredProducerObservations(
+    record.producerObservations
+  );
+
+  if (hasField("producerObservations")) {
+    next.producerObservations = observations;
+  }
+
+  if (hasField("producerRevisionProgress")) {
+    next.producerRevisionProgress =
+      sanitizeProducerRevisionProgress(
+        record.producerRevisionProgress,
+        observations
+      );
+  }
+
+  if (hasField("producerBeforeAfterVerifications")) {
+    next.producerBeforeAfterVerifications =
+      sanitizeProducerBeforeAfterVerifications(
+        record.producerBeforeAfterVerifications,
+        observations
+      );
+  }
+
+  return next;
+}
+
 export function buildSavedProjectsBackup(savedProjects) {
   return JSON.stringify(
     {
@@ -93,7 +139,9 @@ export function buildSavedProjectsBackup(savedProjects) {
       type: "saved-projects-backup",
       version: "3.5",
       exportedAt: new Date().toISOString(),
-      projects: savedProjects,
+      projects: Array.isArray(savedProjects)
+        ? savedProjects.map(sanitizeSavedProjectEvidence)
+        : savedProjects,
     },
     null,
     2
@@ -105,7 +153,7 @@ export function parseSavedProjectsBackup(text) {
     if (!parsed || parsed.type !== "saved-projects-backup" || !Array.isArray(parsed.projects)) {
       return [];
     }
-    return parsed.projects;
+    return parsed.projects.map(sanitizeSavedProjectEvidence);
   } catch {
     return [];
   }

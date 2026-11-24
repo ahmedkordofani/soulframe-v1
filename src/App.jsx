@@ -315,11 +315,37 @@ function makeClientSafeAction(actionItem) {
     },
   };
 
-  const safeVersion = clientSafeMap[actionItem.action];
-  if (!safeVersion) return actionItem;
+  const action = actionItem?.action;
+
+  if (action === "Upload audio") {
+    return {
+      priority: "Waiting",
+      action: "Upload audio",
+      detail: "Upload an audio file before confirming the next revision step.",
+    };
+  }
+
+  // Unknown producer actions must not pass into client output.
+  if (
+    typeof action !== "string" ||
+    !Object.hasOwn(clientSafeMap, action)
+  ) {
+    return {
+      priority: "Review",
+      action: "Confirm the next revision step",
+      detail: "The producer will review the recording and confirm an appropriate next step before client delivery.",
+    };
+  }
+
+  const safeVersion = clientSafeMap[action];
+
+  const safePriority = ["High", "Medium", "Low", "Review"]
+    .includes(actionItem.priority)
+    ? actionItem.priority
+    : "Review";
 
   return {
-    ...actionItem,
+    priority: safePriority,
     action: safeVersion.action,
     detail: safeVersion.detail,
   };
@@ -788,7 +814,7 @@ function runSoulFrameTests() {
     demoWalkthroughSteps.length === 5 &&
     typeof SecondaryViews === "object" &&
     buildProductSummaryText().includes("SOULFRAME PRODUCT SUMMARY") &&
-    buildProductSummaryText().includes("V6.0.1 local API foundation") &&
+    buildProductSummaryText().includes("Core workflow:") &&
     buildSavedProjectRecord(demoPresets.vocalDraft.projectSession, demoPresets.vocalDraft.reviewMode, demoPresets.vocalDraft.selectedPreset).title === "AI Vocal Humanization Demo" &&
     typeof QuickStartGuide === "function" &&
     typeof SoulFrameFooter === "function" &&
@@ -927,7 +953,7 @@ function runSoulFrameTests() {
     buildV51WorkspaceProgressRailText("dashboard", defaultProjectSession, "draft", { status: "Ready", brightness: "Balanced", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }, null).includes("SOULFRAME V5.1 WORKSPACE PROGRESS RAIL") &&
     buildV51LayoutRefactorHandoff(defaultProjectSession, "draft", { status: "Ready", brightness: "Balanced", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }, null).feature === "Layout Refactor Handoff" &&
     buildV51LayoutRefactorHandoffText(defaultProjectSession, "draft", { status: "Ready", brightness: "Balanced", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }, null).includes("SOULFRAME V5.1 LAYOUT REFACTOR HANDOFF") &&
-    buildProductSummaryText().includes("V6.0.1 local API foundation") &&
+    buildProductSummaryText().includes("What it does:") &&
     buildV52PresentationHeroState(defaultProjectSession, "draft", { status: "Ready", brightness: "Balanced", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }, null).feature === "Public Beta Presentation Hero" &&
     buildV52PresentationHeroText(defaultProjectSession, "draft", { status: "Ready", brightness: "Balanced", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }, null).includes("SOULFRAME V5.2 PUBLIC BETA PRESENTATION HERO") &&
     buildV52PublicDemoScenarios().feature === "Public Demo Scenario Cards" &&
@@ -6487,6 +6513,50 @@ export default function SoulFrameDraftReviewV2() {
   const draftAudioAnalysisControllerRef = useRef(null);
   const revisedAudioAnalysisControllerRef = useRef(null);
 
+  function handleProducerObservationsChange(update) {
+    const proposed = typeof update === "function"
+      ? update(producerObservations)
+      : update;
+
+    if (!Array.isArray(proposed)) return;
+
+    const previous = sanitizeStoredProducerObservations(
+      producerObservations
+    );
+
+    const next = sanitizeStoredProducerObservations(
+      proposed
+    );
+
+    const previousById = new Map(
+      previous.map((entry) => [entry.id, entry])
+    );
+
+    // Retain dependent evidence only for unchanged observations.
+    const unchanged = next.filter((entry) => {
+      const earlier = previousById.get(entry.id);
+
+      return earlier &&
+        JSON.stringify(earlier) === JSON.stringify(entry);
+    });
+
+    setProducerObservations(next);
+
+    setProducerRevisionProgress((current) =>
+      sanitizeProducerRevisionProgress(
+        current,
+        unchanged
+      )
+    );
+
+    setProducerBeforeAfterVerifications((current) =>
+      sanitizeProducerBeforeAfterVerifications(
+        current,
+        unchanged
+      )
+    );
+  }
+
   function handleProducerBeforeAfterVerificationChange(record) {
     setProducerBeforeAfterVerifications((current) =>
       upsertProducerBeforeAfterVerification(
@@ -6759,7 +6829,7 @@ export default function SoulFrameDraftReviewV2() {
           <ProjectIntake projectSession={projectSession} setProjectSession={setProjectSession} selectedReport={selectedReport} resetProjectSession={resetProjectSession} saveProjectSnapshot={saveProjectSnapshot} savedProjectsCount={savedProjects.length} applyDemoPreset={applyDemoPreset} saveDemoPresetAsProject={saveDemoPresetAsProject} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <ReviewSetupPanel reviewMode={reviewMode} setReviewMode={setReviewMode} draftFile={draftFile} humanizedFile={humanizedFile} draftAudioUrl={draftAudioUrl} humanizedAudioUrl={humanizedAudioUrl} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} handleDraftFileChange={handleDraftFileChange} handleHumanizedFileChange={handleHumanizedFileChange} selectedPreset={selectedPreset} setSelectedPreset={setSelectedPreset} handleRunAnalysis={handleRunAnalysis} testsPassed={testsPassed} />
-            {activeStep > 0 && activeStep < analysisSteps.length ? <AnalysisProgress activeStep={activeStep} /> : <ReportView report={selectedReport} reviewMode={reviewMode} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} selectedPreset={selectedPreset} producerObservations={producerObservations} onProducerObservationsChange={setProducerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={handleProducerRevisionProgressChange} producerBeforeAfterVerifications={producerBeforeAfterVerifications} onProducerBeforeAfterVerificationChange={handleProducerBeforeAfterVerificationChange} originalAudioUrl={draftAudioUrl} revisedAudioUrl={humanizedAudioUrl} />}
+            {activeStep > 0 && activeStep < analysisSteps.length ? <AnalysisProgress activeStep={activeStep} /> : <ReportView report={selectedReport} reviewMode={reviewMode} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} selectedPreset={selectedPreset} producerObservations={producerObservations} onProducerObservationsChange={handleProducerObservationsChange} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={handleProducerRevisionProgressChange} producerBeforeAfterVerifications={producerBeforeAfterVerifications} onProducerBeforeAfterVerificationChange={handleProducerBeforeAfterVerificationChange} originalAudioUrl={draftAudioUrl} revisedAudioUrl={humanizedAudioUrl} />}
           </div>
         </div>
       )}
