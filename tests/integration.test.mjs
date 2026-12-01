@@ -154,7 +154,7 @@ test("draft and humanized comparison flows into client-facing explanation and ha
   const handoff = buildV42FinalReportHandoff(session, "compare", analyzedDraft, analyzedEdit);
 
   assert.equal(composer.reportPath, "Before / After Humanization Report");
-  assert.equal(explanation.improvementLabel, "Improved");
+  assert.equal(explanation.improvementLabel, "Lower review priority");
   assert.ok(explanation.clientSafeLine.length > 20);
   assert.ok(output.clientUpdate.length > 50);
   assert.ok(manifest.totalItems > 0);

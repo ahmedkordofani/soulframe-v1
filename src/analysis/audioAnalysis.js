@@ -323,7 +323,7 @@ function getHumanizationPriorityNote(analysis) {
   }
 
   if (label === "Medium Priority") {
-    return "This file has some areas worth checking by ear. Focus on the sections that feel synthetic, overly bright, or emotionally flat.";
+    return "The signal-based screening indicates areas worth reviewing by ear. Confirm whether any tonal, textural or dynamic concerns are audible before deciding on revisions.";
   }
 
   if (label === "Low Priority") {
@@ -394,7 +394,7 @@ function buildHumanizationActionPlan(analysis) {
     actions.push({
       priority: "High",
       action: "Smooth harsh top-end",
-      detail: "Check sibilance, cymbal splash, brittle synth highs, and metallic vocal edges. Use gentle EQ smoothing, de-essing, or subtle saturation rather than simply making the track darker.",
+      detail: "Listen for excessive sibilance, cymbal splash or distracting high-frequency detail. Consider EQ, de-essing or subtle saturation if an audible concern is confirmed.",
     });
   }
 
@@ -402,7 +402,7 @@ function buildHumanizationActionPlan(analysis) {
     actions.push({
       priority: "High",
       action: "Stabilize generated texture",
-      detail: "Identify layers that move too randomly. Simplify busy background parts, reduce competing motion, and make the arrangement feel more intentional.",
+      detail: "Investigate the texture indicator through listening. If distracting movement is confirmed, consider simplifying background layers or reducing competing motion. The indicator does not establish AI origin.",
     });
   }
 
@@ -410,7 +410,7 @@ function buildHumanizationActionPlan(analysis) {
     actions.push({
       priority: "Medium",
       action: "Restore emotional movement",
-      detail: "Create more contrast between sections. Let verses breathe, allow choruses to lift naturally, and avoid over-limiting before the final export.",
+      detail: "Review section contrast and the intended dynamic expression. Consider changes to arrangement or limiting if listening confirms that additional movement is appropriate.",
     });
   }
 
@@ -418,7 +418,7 @@ function buildHumanizationActionPlan(analysis) {
     actions.push({
       priority: analysis.clippingRisk === "High" ? "High" : "Medium",
       action: "Create safer headroom",
-      detail: "Lower the gain, rebalance loud sections, and leave space before judging harshness or applying mastering polish.",
+      detail: "Check source integrity, peak headroom and audible distortion. If additional headroom is needed, consider lowering gain or rebalancing loud sections before final export checks.",
     });
   }
 
@@ -426,7 +426,7 @@ function buildHumanizationActionPlan(analysis) {
     actions.push({
       priority: "Low",
       action: "Focus on musical realism",
-      detail: "The proxy scan looks stable. Focus on phrasing, arrangement intention, emotional transitions, groove, and whether the track feels performed rather than generated.",
+      detail: "The current screening indicators suggest fewer technical review flags. Listen to phrasing, arrangement, transitions and groove before deciding whether any creative changes are needed.",
     });
   }
 
@@ -434,8 +434,17 @@ function buildHumanizationActionPlan(analysis) {
 }
 
 function getHumanizationDelta(draftAnalysis, humanizedAnalysis) {
-  if (!draftAnalysis || !humanizedAnalysis || draftAnalysis.status !== "Ready" || humanizedAnalysis.status !== "Ready") {
-    return [{ label: "Waiting for comparison", status: "Waiting", note: "Upload both the draft and humanized edit to generate a before/after humanization delta." }];
+  if (
+    !draftAnalysis ||
+    !humanizedAnalysis ||
+    draftAnalysis.status !== "Ready" ||
+    humanizedAnalysis.status !== "Ready"
+  ) {
+    return [{
+      label: "Waiting for comparison",
+      status: "Waiting",
+      note: "Complete technical analysis of both recordings before comparing indicators.",
+    }];
   }
 
   const draftPriority = getHumanizationPriorityScore(draftAnalysis);
@@ -446,45 +455,82 @@ function getHumanizationDelta(draftAnalysis, humanizedAnalysis) {
 
   deltaItems.push({
     label: "Humanization Priority",
-    status: humanizedPriority < draftPriority ? "Improved" : humanizedPriority > draftPriority ? "Needs Review" : "Unchanged",
-    note: `Priority moved from ${draftPriority}/100 to ${humanizedPriority}/100. Lower is better here because it means fewer urgent humanization flags.`,
+    status: humanizedPriority < draftPriority
+      ? "Lower review priority"
+      : humanizedPriority > draftPriority
+        ? "Higher review priority"
+        : "Unchanged",
+    note: `Priority moved from ${draftPriority}/100 to ${humanizedPriority}/100. This is a signal-based review heuristic, not a measure of musical improvement.`,
   });
 
   deltaItems.push({
     label: "Technical Readiness",
-    status: humanizedReadiness > draftReadiness ? "Improved" : humanizedReadiness < draftReadiness ? "Needs Review" : "Unchanged",
-    note: `Readiness moved from ${draftReadiness}/100 to ${humanizedReadiness}/100. Higher suggests a cleaner delivery state.`,
+    status: humanizedReadiness > draftReadiness
+      ? "Higher heuristic score"
+      : humanizedReadiness < draftReadiness
+        ? "Lower heuristic score"
+        : "Unchanged",
+    note: `Readiness moved from ${draftReadiness}/100 to ${humanizedReadiness}/100. This heuristic does not establish delivery approval or musical quality.`,
   });
 
   if (draftAnalysis.brightness !== humanizedAnalysis.brightness) {
     deltaItems.push({
       label: "Brightness Profile",
-      status: humanizedAnalysis.brightness === "Bright / Potentially Harsh" ? "Needs Review" : "Changed",
-      note: `Brightness changed from ${draftAnalysis.brightness || "Unknown"} to ${humanizedAnalysis.brightness || "Unknown"}. Check whether the edit feels smoother without becoming dull.`,
+      status: humanizedAnalysis.brightness === "Bright / Potentially Harsh"
+        ? "Needs Review"
+        : "Changed",
+      note: `Brightness indicator changed from ${draftAnalysis.brightness || "Unknown"} to ${humanizedAnalysis.brightness || "Unknown"}. Confirm the suitability of the tonal balance by listening.`,
     });
   }
 
   if (draftAnalysis.textureStability !== humanizedAnalysis.textureStability) {
     deltaItems.push({
       label: "Texture Stability",
-      status: humanizedAnalysis.textureStability === "Unstable / Busy" ? "Needs Review" : "Changed",
-      note: `Texture stability changed from ${draftAnalysis.textureStability || "Unknown"} to ${humanizedAnalysis.textureStability || "Unknown"}. Listen for whether movement now feels more intentional.`,
+      status: humanizedAnalysis.textureStability === "Unstable / Busy"
+        ? "Needs Review"
+        : "Changed",
+      note: `Texture indicator changed from ${draftAnalysis.textureStability || "Unknown"} to ${humanizedAnalysis.textureStability || "Unknown"}. This does not establish AI origin or arrangement quality.`,
     });
   }
 
   if (draftAnalysis.clippingRisk !== humanizedAnalysis.clippingRisk) {
+    const validRisks = ["Low", "Medium", "High"];
+
+    const risksKnown =
+      validRisks.includes(draftAnalysis.clippingRisk) &&
+      validRisks.includes(humanizedAnalysis.clippingRisk);
+
+    const draftRisk = getRiskRank(draftAnalysis.clippingRisk);
+    const revisedRisk = getRiskRank(humanizedAnalysis.clippingRisk);
+
     deltaItems.push({
       label: "Headroom / Clipping Risk",
-      status: humanizedAnalysis.clippingRisk === "Low" ? "Improved" : "Needs Review",
-      note: `Clipping risk changed from ${draftAnalysis.clippingRisk} to ${humanizedAnalysis.clippingRisk}. This affects how harsh or controlled the edit feels.`,
+      status: !risksKnown
+        ? "Unknown"
+        : revisedRisk < draftRisk
+          ? "Lower estimated risk"
+          : revisedRisk > draftRisk
+            ? "Higher estimated risk"
+            : "Unchanged",
+      note: `Estimated clipping risk changed from ${draftAnalysis.clippingRisk || "Unknown"} to ${humanizedAnalysis.clippingRisk || "Unknown"}. Confirm source integrity and audible distortion separately.`,
     });
   }
 
   if (draftAnalysis.dynamics !== humanizedAnalysis.dynamics) {
+    const validDynamics = ["Compressed", "Moderate", "Wide"];
+
+    const dynamicsKnown =
+      validDynamics.includes(draftAnalysis.dynamics) &&
+      validDynamics.includes(humanizedAnalysis.dynamics);
+
     deltaItems.push({
       label: "Dynamic Feel",
-      status: humanizedAnalysis.dynamics === "Compressed" ? "Needs Review" : "Changed",
-      note: `Dynamics changed from ${draftAnalysis.dynamics} to ${humanizedAnalysis.dynamics}. Check whether the edit breathes more naturally.`,
+      status: !dynamicsKnown
+        ? "Unknown"
+        : humanizedAnalysis.dynamics === "Compressed"
+          ? "Needs Review"
+          : "Changed",
+      note: `Dynamics indicator changed from ${draftAnalysis.dynamics || "Unknown"} to ${humanizedAnalysis.dynamics || "Unknown"}. Wider or narrower dynamics are not inherently better; assess them in musical context.`,
     });
   }
 
@@ -622,42 +668,50 @@ function formatStereoCorrelation(data) {
   return "Measurement unavailable";
 }
 
-function buildAudioFactRows(metadata, analysis, label, { includeStereoBalance = false, includeStereoCorrelation = false, includeSourceWav = false } = {}) {
+function buildAudioFactRows(metadata, analysis, label, { includeStereoBalance = false, includeStereoCorrelation = false, includeSourceWav = false, includeEvidenceClassification = false } = {}) {
   const rows = [];
+
+  function addRow(evidenceType, row) {
+    rows.push(
+      includeEvidenceClassification
+        ? { ...row, evidenceType }
+        : row
+    );
+  }
   if (metadata) {
-    rows.push({ label: `${label} Duration`, value: formatDuration(metadata.duration) });
-    rows.push({ label: `${label} Size`, value: formatFileSize(metadata.size) });
+    addRow("measurement", { label: `${label} Duration`, value: formatDuration(metadata.duration) });
+    addRow("measurement", { label: `${label} Size`, value: formatFileSize(metadata.size) });
   }
   if (analysis && analysis.status === "Ready") {
-    rows.push({ label: includeSourceWav ? `${label} Decoded Peak` : `${label} Peak`, value: analysis.peakDb });
-    rows.push({ label: `${label} Clipping Risk`, value: analysis.clippingRisk });
-    rows.push({ label: `${label} Dynamics`, value: analysis.dynamics });
-    if (analysis.sampleRate) rows.push({ label: includeSourceWav ? `${label} Decoded Analysis Sample Rate` : `${label} Sample Rate`, value: `${analysis.sampleRate} Hz` });
-    if (analysis.channels) rows.push({ label: includeSourceWav ? `${label} Decoded Channels` : `${label} Channels`, value: `${analysis.channels}` });
+    addRow("measurement", { label: includeSourceWav ? `${label} Decoded Peak` : `${label} Peak`, value: analysis.peakDb });
+    addRow("heuristic", { label: `${label} Clipping Risk`, value: analysis.clippingRisk });
+    addRow("heuristic", { label: `${label} Dynamics`, value: analysis.dynamics });
+    if (analysis.sampleRate) addRow("measurement", { label: includeSourceWav ? `${label} Decoded Analysis Sample Rate` : `${label} Sample Rate`, value: `${analysis.sampleRate} Hz` });
+    if (analysis.channels) addRow("measurement", { label: includeSourceWav ? `${label} Decoded Channels` : `${label} Channels`, value: `${analysis.channels}` });
     if (includeSourceWav && analysis.sourceWav) {
-      rows.push({ label: `${label} Source WAV Sample Rate`, value: `${analysis.sourceWav.sampleRate} Hz` });
-      rows.push({ label: `${label} Source WAV Bit Depth`, value: `${analysis.sourceWav.bitDepth}-bit` });
-      rows.push({ label: `${label} Source WAV Channels`, value: `${analysis.sourceWav.channels}` });
-      rows.push({ label: `${label} Source WAV Encoding`, value: analysis.sourceWav.encoding });
+      addRow("measurement", { label: `${label} Source WAV Sample Rate`, value: `${analysis.sourceWav.sampleRate} Hz` });
+      addRow("measurement", { label: `${label} Source WAV Bit Depth`, value: `${analysis.sourceWav.bitDepth}-bit` });
+      addRow("measurement", { label: `${label} Source WAV Channels`, value: `${analysis.sourceWav.channels}` });
+      addRow("measurement", { label: `${label} Source WAV Encoding`, value: analysis.sourceWav.encoding });
       if (analysis.sourcePcm16Peak) {
         const peakDb = analysis.sourcePcm16Peak.peakDb;
-        rows.push({
+        addRow("measurement", {
           label: `${label} Source PCM16 Sample Peak`,
           value: peakDb === null ? "Silent" : `${peakDb.toFixed(2)} dBFS`,
         });
       }
     }
-    rows.push({ label: `${label} Technical Readiness`, value: `${getTechnicalReadinessScore(analysis)}/100` });
-    if (analysis.brightness) rows.push({ label: `${label} Brightness`, value: analysis.brightness });
-    if (analysis.textureStability) rows.push({ label: `${label} Texture Stability`, value: analysis.textureStability });
+    addRow("heuristic", { label: `${label} Technical Readiness`, value: `${getTechnicalReadinessScore(analysis)}/100` });
+    if (analysis.brightness) addRow("heuristic", { label: `${label} Brightness`, value: analysis.brightness });
+    if (analysis.textureStability) addRow("heuristic", { label: `${label} Texture Stability`, value: analysis.textureStability });
     if (includeStereoBalance && analysis.stereoBalance) {
-      rows.push({ label: `${label} Stereo Balance`, value: formatStereoBalance(analysis.stereoBalance) });
+      addRow("measurement", { label: `${label} Stereo Balance`, value: formatStereoBalance(analysis.stereoBalance) });
     }
     if (includeStereoCorrelation && analysis.stereoCorrelation) {
-      rows.push({ label: `${label} Stereo Correlation`, value: formatStereoCorrelation(analysis.stereoCorrelation) });
+      addRow("measurement", { label: `${label} Stereo Correlation`, value: formatStereoCorrelation(analysis.stereoCorrelation) });
     }
   } else if (analysis) {
-    rows.push({ label: `${label} Analysis`, value: analysis.status });
+    addRow("status", { label: `${label} Analysis`, value: analysis.status });
   }
   return rows;
 }
@@ -728,11 +782,52 @@ function buildBeforeAfterComparison(draftMetadata, humanizedMetadata, draftAnaly
   const editPeak = parseDbValue(humanizedAnalysis.peakDb);
   const headroomChange = draftPeak !== null && editPeak !== null ? editPeak - draftPeak : null;
 
+  // Numerical and categorical changes do not establish
+  // musical improvement or producer approval.
+  const rawPeakVerdict =
+    Number.isFinite(draftPeak) && Number.isFinite(editPeak)
+      ? getComparisonLabel(draftPeak, editPeak, true)
+      : "Unknown";
+
+  const peakVerdict = rawPeakVerdict === "Improved"
+    ? "Changed"
+    : rawPeakVerdict;
+
+  const validRisks = ["Low", "Medium", "High"];
+
+  const risksKnown =
+    validRisks.includes(draftAnalysis.clippingRisk) &&
+    validRisks.includes(humanizedAnalysis.clippingRisk);
+
+  const draftRiskRank = getRiskRank(draftAnalysis.clippingRisk);
+  const editRiskRank = getRiskRank(humanizedAnalysis.clippingRisk);
+
+  const riskVerdict = !risksKnown
+    ? "Unknown"
+    : editRiskRank < draftRiskRank
+      ? "Lower estimated risk"
+      : editRiskRank > draftRiskRank
+        ? "Higher estimated risk"
+        : "Unchanged";
+
+  const validDynamics = ["Compressed", "Moderate", "Wide"];
+
+  const dynamicsKnown =
+    validDynamics.includes(draftAnalysis.dynamics) &&
+    validDynamics.includes(humanizedAnalysis.dynamics);
+
+  const dynamicsVerdict = !dynamicsKnown
+    ? "Unknown"
+    : getDynamicsRank(draftAnalysis.dynamics) ===
+        getDynamicsRank(humanizedAnalysis.dynamics)
+      ? "Unchanged"
+      : "Changed";
+
   return [
-    { label: "Duration Change", before: draftDuration !== null ? formatDuration(draftDuration) : "Unknown", after: editDuration !== null ? formatDuration(editDuration) : "Unknown", change: durationChange !== null ? `${durationChange >= 0 ? "+" : ""}${durationChange.toFixed(1)} sec` : "Unknown", verdict: Math.abs(durationChange || 0) <= 2 ? "Nearly matched" : "Changed" },
-    { label: "Peak / Headroom", before: draftAnalysis.peakDb, after: humanizedAnalysis.peakDb, change: headroomChange !== null ? `${headroomChange >= 0 ? "+" : ""}${headroomChange.toFixed(1)} dB` : "Unknown", verdict: getComparisonLabel(draftPeak, editPeak, true) },
-    { label: "Clipping Risk", before: draftAnalysis.clippingRisk, after: humanizedAnalysis.clippingRisk, change: `${draftAnalysis.clippingRisk} → ${humanizedAnalysis.clippingRisk}`, verdict: getComparisonLabel(getRiskRank(draftAnalysis.clippingRisk), getRiskRank(humanizedAnalysis.clippingRisk), true) },
-    { label: "Dynamics", before: draftAnalysis.dynamics, after: humanizedAnalysis.dynamics, change: `${draftAnalysis.dynamics} → ${humanizedAnalysis.dynamics}`, verdict: getComparisonLabel(getDynamicsRank(draftAnalysis.dynamics), getDynamicsRank(humanizedAnalysis.dynamics), false) },
+    { label: "Duration Change", before: draftDuration !== null ? formatDuration(draftDuration) : "Unknown", after: editDuration !== null ? formatDuration(editDuration) : "Unknown", change: durationChange !== null ? `${durationChange >= 0 ? "+" : ""}${durationChange.toFixed(1)} sec` : "Unknown", verdict: durationChange === null ? "Unknown" : Math.abs(durationChange) <= 2 ? "Nearly matched" : "Changed" },
+    { label: "Peak / Headroom", before: draftAnalysis.peakDb, after: humanizedAnalysis.peakDb, change: headroomChange !== null ? `${headroomChange >= 0 ? "+" : ""}${headroomChange.toFixed(1)} dB` : "Unknown", verdict: peakVerdict },
+    { label: "Clipping Risk", before: draftAnalysis.clippingRisk, after: humanizedAnalysis.clippingRisk, change: `${draftAnalysis.clippingRisk} → ${humanizedAnalysis.clippingRisk}`, verdict: riskVerdict },
+    { label: "Dynamics", before: draftAnalysis.dynamics, after: humanizedAnalysis.dynamics, change: `${draftAnalysis.dynamics} → ${humanizedAnalysis.dynamics}`, verdict: dynamicsVerdict },
   ];
 }
 

@@ -266,11 +266,11 @@ test("client comparison wording distinguishes measurements from musical judgment
     revised
   );
 
-  assert.equal(result.improvementLabel, "Improved");
+  assert.equal(result.improvementLabel, "Lower review priority");
 
   assert.match(
     result.clientSafeLine,
-    /measured indicators suggest reduced technical risk/
+    /signal-based heuristics, not musical quality assessments/
   );
 
   assert.match(

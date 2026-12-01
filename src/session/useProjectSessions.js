@@ -35,7 +35,7 @@ export function useProjectSessions({ demoPresets, onPresetApplied }) {
   }, [savedProjects]);
 
   function resetProjectSession() {
-    setProjectSession(defaultProjectSession);
+    setProjectSession({ ...defaultProjectSession, projectOrigin: "project" });
     setSelectedPreset("marcel");
     setReviewMode("draft");
   }
@@ -43,7 +43,7 @@ export function useProjectSessions({ demoPresets, onPresetApplied }) {
   function applyDemoPreset(presetKey) {
     const preset = demoPresets[presetKey];
     if (!preset) return;
-    setProjectSession({ ...defaultProjectSession, ...preset.projectSession });
+    setProjectSession({ ...defaultProjectSession, ...preset.projectSession, projectOrigin: "demo" });
     setSelectedPreset(preset.selectedPreset || "marcel");
     setReviewMode(preset.reviewMode || "draft");
     onPresetApplied?.();
@@ -52,7 +52,7 @@ export function useProjectSessions({ demoPresets, onPresetApplied }) {
   function saveDemoPresetAsProject(presetKey) {
     const preset = demoPresets[presetKey];
     if (!preset) return;
-    const presetSession = { ...defaultProjectSession, ...preset.projectSession };
+    const presetSession = { ...defaultProjectSession, ...preset.projectSession, projectOrigin: "demo" };
     const record = buildSavedProjectRecord(presetSession, preset.reviewMode || "draft", preset.selectedPreset || "marcel");
     setSavedProjects((current) => [record, ...current].slice(0, 24));
   }

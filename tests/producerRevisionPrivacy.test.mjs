@@ -126,7 +126,7 @@ test("copy and download client plan use the same safe generator", () => {
 test("revision checklist export excludes private observation data", () => {
   assert.match(
     checklistGenerator,
-    /buildRevisionChecklistItems\(report,\s*analysis,\s*reviewMode\)/
+    /buildRevisionChecklistItems\(report,\s*analysis,\s*reviewMode,\s*context\)/
   );
 
   assert.doesNotMatch(

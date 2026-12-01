@@ -1,3 +1,5 @@
+import { getReportEvidenceContext } from "../report/reportEvidenceContext.js";
+import { getProductionSnapshotStatus } from "../report/reportWorkflowEvidence.js";
 
 // V5.4.5 - Classic Demo is an optional view, loaded only when selected.
 // Shared analysis functionality remains in App.jsx while legacy-only
@@ -150,7 +152,15 @@ function PublicRoadmapPreview({ Panel }) {
   );
 }
 
-function ProjectSnapshot({ reviewMode, selectedReport, projectSession, draftAudioMetadata, humanizedAudioMetadata, helpers, Panel }) {
+function ProjectSnapshot({ reviewMode, selectedReport, projectSession, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, helpers, Panel }) {
+  const evidenceContext = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioMetadata,
+    humanizedAudioMetadata,
+    draftAudioAnalysis,
+    humanizedAudioAnalysis,
+  });
   const {
     getSessionValue,
     getDeliveryReadiness,
@@ -159,9 +169,11 @@ function ProjectSnapshot({ reviewMode, selectedReport, projectSession, draftAudi
   } = helpers;
   const items = [
     { label: "Project", value: getSessionValue(projectSession, "projectName"), note: `Client: ${getSessionValue(projectSession, "clientName")}` },
-    { label: "Current Stage", value: getSessionValue(projectSession, "currentStage"), note: reviewMode === "compare" ? "Checking your humanized pass before client delivery." : "Finding what needs to be fixed before Edit 1." },
+    { label: "Current Stage", value: getSessionValue(projectSession, "currentStage"), note: evidenceContext.includeDemoContent ? (reviewMode === "compare" ? "Checking your humanized pass before client delivery." : "Finding what needs to be fixed before Edit 1.") : "Stage supplied in project intake, not a verified completion status." },
     { label: "Main Concern", value: getSessionValue(projectSession, "mainConcern"), note: "The main issue brought into the review." },
-    { label: "Delivery Readiness", value: getDeliveryReadiness(selectedReport.score), note: "Based on the current simulated SoulFrame score." },
+    evidenceContext.includeDemoContent
+      ? { label: "Delivery Readiness (Demo)", value: getDeliveryReadiness(selectedReport.score), note: "Based on the current simulated SoulFrame score." }
+      : getProductionSnapshotStatus(evidenceContext),
   ];
   if (draftAudioMetadata) items.push({ label: "Draft Duration", value: formatDuration(draftAudioMetadata.duration), note: `${formatFileSize(draftAudioMetadata.size)} - ${draftAudioMetadata.type}` });
   if (reviewMode === "compare" && humanizedAudioMetadata) items.push({ label: "Edit Duration", value: formatDuration(humanizedAudioMetadata.duration), note: `${formatFileSize(humanizedAudioMetadata.size)} - ${humanizedAudioMetadata.type}` });
@@ -174,10 +186,18 @@ function ProjectSnapshot({ reviewMode, selectedReport, projectSession, draftAudi
   );
 }
 
-function RevisionTimeline({ reviewMode, selectedReport, helpers, Panel }) {
+function RevisionTimeline({ reviewMode, selectedReport, projectSession, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, helpers, Panel }) {
+  const evidenceContext = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioMetadata,
+    humanizedAudioMetadata,
+    draftAudioAnalysis,
+    humanizedAudioAnalysis,
+  });
   const { buildRevisionTimeline } = helpers;
-  const timeline = buildRevisionTimeline(reviewMode, selectedReport);
-  return <Panel title="Revision History" subtitle="A simple project timeline from raw AI draft to client-ready final polish."><div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">{timeline.map((step, index) => <article key={step.title} className="rounded-3xl border border-zinc-800 bg-black p-5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-zinc-100">{index + 1}</span><h3 className="mt-4 font-semibold text-zinc-100">{step.title}</h3><p className="mt-2 text-sm text-zinc-400">{step.status}</p><p className="mt-3 text-sm text-zinc-200">{step.focus}</p></article>)}</div></Panel>;
+  const timeline = buildRevisionTimeline(reviewMode, selectedReport, evidenceContext);
+  return <Panel title={evidenceContext.includeDemoContent ? "Revision History" : "Revision Roadmap"} subtitle={evidenceContext.includeDemoContent ? "An illustrative demo timeline from raw AI draft to final polish." : "Recommended revision stages based on available evidence. This is not a record of completed work."}><div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">{timeline.map((step, index) => <article key={step.title} className="rounded-3xl border border-zinc-800 bg-black p-5"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-800 text-sm font-semibold text-zinc-100">{index + 1}</span><h3 className="mt-4 font-semibold text-zinc-100">{step.title}</h3><p className="mt-2 text-sm text-zinc-400">{step.status}</p><p className="mt-3 text-sm text-zinc-200">{step.focus}</p></article>)}</div></Panel>;
 }
 
 export default function ClassicDemo({ shared, state, helpers, demoStats, Panel }) {
@@ -283,16 +303,16 @@ export default function ClassicDemo({ shared, state, helpers, demoStats, Panel }
       <PublicDemoStats savedProjectsCount={savedProjects.length} demoStats={demoStats} Panel={Panel} />
       <ReleaseNotesPanel Panel={Panel} />
       <PublicRoadmapPreview Panel={Panel} />
-      <ProjectIntake projectSession={projectSession} setProjectSession={setProjectSession} selectedReport={selectedReport} resetProjectSession={resetProjectSession} saveProjectSnapshot={saveProjectSnapshot} savedProjectsCount={savedProjects.length} applyDemoPreset={applyDemoPreset} saveDemoPresetAsProject={saveDemoPresetAsProject} />
-      <ProjectSnapshot reviewMode={reviewMode} selectedReport={selectedReport} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} helpers={helpers} Panel={Panel} />
+      <ProjectIntake projectSession={projectSession} reviewMode={reviewMode} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} setProjectSession={setProjectSession} selectedReport={selectedReport} resetProjectSession={resetProjectSession} saveProjectSnapshot={saveProjectSnapshot} savedProjectsCount={savedProjects.length} applyDemoPreset={applyDemoPreset} saveDemoPresetAsProject={saveDemoPresetAsProject} />
+      <ProjectSnapshot reviewMode={reviewMode} selectedReport={selectedReport} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} helpers={helpers} Panel={Panel} />
       <SavedProjectHistory savedProjects={savedProjects} loadSavedProjectSnapshot={loadSavedProjectSnapshot} deleteSavedProject={deleteSavedProject} clearSavedProjects={clearSavedProjects} importSavedProjectsBackup={importSavedProjectsBackup} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <ReviewSetupPanel reviewMode={reviewMode} setReviewMode={setReviewMode} draftFile={draftFile} humanizedFile={humanizedFile} draftAudioUrl={draftAudioUrl} humanizedAudioUrl={humanizedAudioUrl} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} handleDraftFileChange={handleDraftFileChange} handleHumanizedFileChange={handleHumanizedFileChange} selectedPreset={selectedPreset} setSelectedPreset={setSelectedPreset} handleRunAnalysis={handleRunAnalysis} testsPassed={testsPassed} />
         {activeStep > 0 && activeStep < analysisSteps.length ? <AnalysisProgress activeStep={activeStep} /> : <ReportView report={selectedReport} reviewMode={reviewMode} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} selectedPreset={selectedPreset} />}
       </div>
-      <ProjectWorkflow reviewMode={reviewMode} selectedReport={selectedReport} />
-      <RevisionPlan selectedReport={selectedReport} reviewMode={reviewMode} />
-      <RevisionTimeline reviewMode={reviewMode} selectedReport={selectedReport} helpers={helpers} Panel={Panel} />
+      <ProjectWorkflow reviewMode={reviewMode} selectedReport={selectedReport} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} />
+      <RevisionPlan selectedReport={selectedReport} reviewMode={reviewMode} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} />
+      <RevisionTimeline reviewMode={reviewMode} selectedReport={selectedReport} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} helpers={helpers} Panel={Panel} />
     </div>
   );
 }

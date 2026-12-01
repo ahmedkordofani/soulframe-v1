@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { getReportEvidenceContext } from "../src/report/reportEvidenceContext.js";
 
 const source = readFileSync(
   new URL("../src/App.jsx", import.meta.url),
@@ -59,6 +60,8 @@ function createScenario(actions = [knownAction]) {
     })`,
     {
       buildHumanizationActionPlan: () => actions,
+      getReportEvidenceContext,
+      buildClientUpdate: () => "Current evidence requires producer approval.",
 
       DEMO_REPORT_DISCLOSURE:
         "Illustrative demo preset.",
@@ -220,7 +223,8 @@ test("client full reports sanitize known and unknown recommendations", () => {
     assert.match(output, /Refine high-frequency detail/);
     assert.match(output, /Confirm the next revision step/);
     assert.match(output, /\[Review\]/);
-    assert.match(output, /ASSESSMENT SOURCE: DEMO PRESET/);
+    assert.match(output, /ASSESSMENT SOURCE: PROJECT EVIDENCE/);
+    assert.doesNotMatch(output, /Demo Preset Humanization Score/);
     assert.match(output, /REAL AUDIO FACTS/);
 
     assert.doesNotMatch(output, /PRIVATE_/);

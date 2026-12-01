@@ -85,11 +85,11 @@ test("downloadable report calls retain their original arguments", async () => {
 
   assert.match(
     source,
-    /buildAudioFactRows\(draftAudioMetadata, draftAudioAnalysis, "Draft"\)/
+    /buildAudioFactRows\(draftAudioMetadata, draftAudioAnalysis, "Draft", \{ includeEvidenceClassification: true \}\)/
   );
 
   assert.match(
     source,
-    /buildAudioFactRows\(humanizedAudioMetadata, humanizedAudioAnalysis, "Edit"\)/
+    /buildAudioFactRows\(humanizedAudioMetadata, humanizedAudioAnalysis, "Edit", \{ includeEvidenceClassification: true \}\)/
   );
 });

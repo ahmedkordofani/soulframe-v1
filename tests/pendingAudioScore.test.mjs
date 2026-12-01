@@ -1,3 +1,4 @@
+import { getReportEvidenceContext } from "../src/report/reportEvidenceContext.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,6 +13,8 @@ assert.ok(start >= 0 && end > start);
 const builder = runInNewContext(
   `${source.slice(start, end)}\nbuildFullReportText`,
   {
+    getReportEvidenceContext,
+    buildClientUpdate: () => "Producer review and approval required.",
     DEMO_REPORT_DISCLOSURE: "Illustrative demo assessment.",
     getSessionValue: (session, key) => session[key] || "Not specified",
     buildAudioFactRows: () => [],

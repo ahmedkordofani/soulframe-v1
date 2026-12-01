@@ -51,41 +51,44 @@ export function detectV42ReportPath(projectSession = {}, reviewMode = "draft") {
 export function buildV42SuggestedEditOrder(analysis) {
   if (!analysis || analysis.status !== "Ready") {
     return [
-      "Upload or load a demo track so SoulFrame can route the report around the active analysis.",
+      "Upload and analyze the required recording before interpreting technical indicators.",
       "Confirm the project type and main concern in Project Intake.",
-      "Generate the client update only after the analysis has a clear direction.",
+      "Prepare client wording after reviewing the available evidence and confirming the listening findings.",
     ];
   }
 
   const moves = [];
 
   if (analysis.clippingRisk === "Medium" || analysis.clippingRisk === "High") {
-    moves.push("Fix headroom and clipping risk first so every later decision is easier to judge.");
+    moves.push("Investigate headroom and estimated clipping risk first. Confirm audible distortion and source integrity before deciding on corrections.");
   }
 
   if (analysis.brightness === "Bright / Potentially Harsh") {
-    moves.push("Control brittle top-end and harsh shimmer before making emotional or mix-balance decisions.");
+    moves.push("Listen for possible excessive brightness or harshness before deciding whether tonal correction is appropriate.");
   }
 
   if (analysis.textureStability === "Unstable / Busy") {
-    moves.push("Smooth generated texture movement so the track feels less synthetic and more intentional.");
+    moves.push("Investigate the texture indicator by listening. Revise texture movement only if an audible issue is confirmed.");
   }
 
   if (analysis.dynamics === "Compressed") {
-    moves.push("Restore movement and contrast so the performance feels less flat.");
+    moves.push("Review the dynamics indicator through listening. Adjust movement or contrast only if appropriate to the musical intent.");
   }
 
-  moves.push("Check section transitions and add human variation where the arrangement feels too looped.");
-  moves.push("Convert the technical findings into a short client-safe revision note.");
+  moves.push("Listen to section transitions and evaluate whether arrangement variation is needed.");
+  moves.push("Prepare a draft revision note and obtain producer approval before sharing.");
 
   return moves.slice(0, 5);
 }
 
 export function estimateV42RevisionDifficulty(analysis) {
+  const limitation =
+    "Actual revision difficulty, effort and delivery readiness require producer assessment.";
+
   if (!analysis || analysis.status !== "Ready") {
     return {
       label: "Waiting for analysis",
-      note: "Difficulty will be estimated once an audio file or demo preset has active analysis data.",
+      note: `Technical review priority is not available. ${limitation}`,
     };
   }
 
@@ -93,21 +96,21 @@ export function estimateV42RevisionDifficulty(analysis) {
 
   if (priorityScore >= 75) {
     return {
-      label: "High difficulty",
-      note: "This needs a focused humanization pass before it should be presented as final.",
+      label: "High technical review priority",
+      note: `The signal-based heuristic identifies a higher review priority. ${limitation}`,
     };
   }
 
   if (priorityScore >= 45) {
     return {
-      label: "Medium difficulty",
-      note: "The draft is workable, but the report should guide one clear revision pass.",
+      label: "Moderate technical review priority",
+      note: `Review the flagged technical indicators through listening. ${limitation}`,
     };
   }
 
   return {
-    label: "Low difficulty",
-    note: "The draft is close enough for polish, client language, and final delivery checks.",
+    label: "Lower technical review priority",
+    note: `Fewer technical review flags do not establish musical quality or delivery approval. ${limitation}`,
   };
 }
 
@@ -119,7 +122,7 @@ export function buildV42ToneOptions(reportPath) {
     },
     {
       label: "Encouraging",
-      use: "Best when the client needs reassurance that the draft is moving in the right direction.",
+      use: "Best for constructive discussion of the available evidence and possible next steps.",
     },
     {
       label: "Direct",
@@ -158,8 +161,8 @@ export function buildV42SmarterReportText(projectSession = defaultProjectSession
     `Version: ${context.version}`,
     `Report path: ${context.reportPath}`,
     `Genre focus: ${context.genreFocus}`,
-    `Revision difficulty: ${context.difficulty.label}`,
-    `Humanization priority: ${context.priorityScore === null ? "Waiting" : `${context.priorityScore}/100`}`,
+    `Technical review priority: ${context.difficulty.label}`, context.difficulty.note,
+    `Humanization review priority (heuristic): ${context.priorityScore === null ? "Waiting" : `${context.priorityScore}/100`}`,
     "",
     "SUGGESTED EDIT ORDER",
     ...context.suggestedEditOrder.map((item, index) => `${index + 1}. ${item}`),
@@ -175,7 +178,8 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
   const isReady = analysis && analysis.status === "Ready";
 
   const shared = {
-    emotionalTarget: "Keep the track intentional, less synthetic, and easier for a listener to trust.",
+    emotionalTarget: "Evaluate whether the production supports the intended musical expression and listener experience.",
+    guidanceNote: "These are suggested listening objectives, not detected musical defects or evidence of AI origin. Producer listening and approval are required before client delivery.",
     priority: isReady ? getHumanizationPriorityLabel(getHumanizationPriorityScore(analysis)) : "Waiting for analysis",
   };
 
@@ -185,8 +189,8 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
       listeningLens: "Lead emotion, vocal texture, breath, phrasing, and how naturally the vocal sits in the track.",
       musicalMoves: [
         "Check whether the vocal feels emotionally present rather than pasted on top of the beat.",
-        "Soften harsh generated sibilance, metallic air, or brittle vocal edges before widening or brightening.",
-        "Add subtle automation so phrases breathe and important lines feel intentionally supported.",
+        "Listen for excessive sibilance, metallic air or brittle vocal edges. Apply correction only if an audible issue is confirmed.",
+        "Consider subtle automation if listening identifies phrases that need additional support.",
       ],
       clientAngle: "Frame the revision around improving emotional delivery, vocal realism, and listener connection.",
       ...shared,
@@ -199,7 +203,7 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
       listeningLens: "Arrangement movement, groove variation, texture depth, and whether the instrumental feels looped or performed.",
       musicalMoves: [
         "Look for repeated patterns that need small human variations across sections.",
-        "Shape transitions so the arrangement feels guided rather than generated in blocks.",
+        "Evaluate transitions and consider arrangement changes where they support the intended musical flow.",
         "Use texture cleanup only after the groove and section movement feel intentional.",
       ],
       clientAngle: "Frame the revision around making the instrumental feel more arranged, dynamic, and emotionally directed.",
@@ -210,13 +214,13 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
   if (normalizedPath.includes("before / after")) {
     return {
       title: "Before / After Humanization Focus",
-      listeningLens: "Whether the humanized edit improves emotion, clarity, movement, and client-readiness compared with the original draft.",
+      listeningLens: "Compare emotion, clarity and movement through producer listening. Assess delivery readiness separately.",
       musicalMoves: [
-        "Compare the most obvious artificial texture in the original against the humanized version.",
+        "Compare any producer-confirmed texture concerns in the original against the revised recording.",
         "Check whether the edit improved feel without over-processing the track.",
         "Use the report to explain what changed in simple client-safe language.",
       ],
-      clientAngle: "Frame the revision around clear improvement from draft to humanized edit.",
+      clientAngle: "Describe confirmed changes between recordings without presuming musical improvement.",
       ...shared,
     };
   }
@@ -228,7 +232,7 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
       musicalMoves: [
         "Prioritize the pocket between drums, bass, and vocal before polishing decorative textures.",
         "Keep the low end controlled but not over-cleaned, because weight is part of the emotional impact.",
-        "Remove brittle AI shimmer that distracts from the groove or vocal presence.",
+        "Listen for distracting high-frequency texture. Apply correction if appropriate without inferring AI origin.",
       ],
       clientAngle: "Frame the revision around stronger pocket, cleaner impact, and more natural energy.",
       ...shared,
@@ -241,7 +245,7 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
       listeningLens: "Warmth, vocal intimacy, groove softness, chord movement, and emotional smoothness.",
       musicalMoves: [
         "Protect warmth and intimacy before chasing brightness.",
-        "Smooth any plastic top-end that makes the vocal or keys feel less human.",
+        "Evaluate the top-end character of the vocal and keys. Consider tonal correction if listening confirms a concern.",
         "Use subtle dynamic movement so the track breathes instead of feeling grid-locked.",
       ],
       clientAngle: "Frame the revision around warmth, emotion, and a more natural human feel.",
@@ -255,8 +259,8 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
       listeningLens: "Impact, controlled brightness, drop energy, transition design, and synthetic texture that still feels intentional.",
       musicalMoves: [
         "Keep bright energy exciting without letting harshness become fatiguing.",
-        "Make transitions, risers, and drops feel designed rather than randomly generated.",
-        "Tighten low-end impact after harshness and texture movement are under control.",
+        "Evaluate whether transitions, risers and drops support the intended energy and arrangement.",
+        "Review low-end impact, brightness and texture movement in the context of the intended electronic production.",
       ],
       clientAngle: "Frame the revision around energy, impact, and cleaner controlled intensity.",
       ...shared,
@@ -268,7 +272,7 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
       title: "Rock / Guitar-led Focus",
       listeningLens: "Performance feel, guitar realism, drum movement, section energy, and believable dynamics.",
       musicalMoves: [
-        "Protect performance imperfections that make the track feel played rather than generated.",
+        "Preserve expressive performance details where they support the intended musical character.",
         "Check guitar tails, transitions, and drum fills for natural movement.",
         "Avoid over-polishing if the genre needs grit, body, and human edge.",
       ],
@@ -284,7 +288,7 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
       musicalMoves: [
         "Shape dynamics around emotional storytelling before detailed mix polish.",
         "Check whether swells, impacts, and transitions feel placed with intention.",
-        "Clean artificial textures only where they distract from the scene or mood.",
+        "Consider texture correction only where listening confirms that it distracts from the intended scene or mood.",
       ],
       clientAngle: "Frame the revision around emotional arc, scene support, and controlled atmosphere.",
       ...shared,
@@ -295,11 +299,11 @@ export function buildV42GenreRecommendationProfile(genreFocus = "General music",
     title: "General Music Focus",
     listeningLens: "Overall emotion, clarity, movement, texture realism, and whether the track feels intentionally produced.",
     musicalMoves: [
-      "Start with the issue that most affects listener trust.",
+      "Identify the most important listening concern, if any, before deciding on revisions.",
       "Balance technical cleanup with musical feel instead of treating the report like a checklist.",
       "Use the final client note to explain the next pass in simple language.",
     ],
-    clientAngle: "Frame the revision around making the track feel more natural, intentional, and ready for feedback.",
+    clientAngle: "Discuss the intended musical direction and any producer-confirmed revision needs.",
     ...shared,
   };
 }
@@ -325,6 +329,8 @@ export function buildV42GenreRecommendationText(projectSession = defaultProjectS
     "",
     "CLIENT ANGLE",
     profile.clientAngle,
+    "",
+    profile.guidanceNote,
   ].join(newline);
 }
 
@@ -339,12 +345,12 @@ export function buildV42PathSpecificReportSections(reportPath = "General AI Draf
       {
         title: "Vocal Realism",
         purpose: "Check whether the vocal feels emotionally present, believable, and connected to the track.",
-        reportFocus: "Mention vocal tone, phrase support, generated edges, breath, sibilance, and how naturally the vocal sits in the mix.",
+        reportFocus: "Document producer-confirmed observations about vocal tone, phrase support, breath, sibilance and mix placement.",
       },
       {
         title: "Emotional Delivery",
-        purpose: "Judge whether the performance feels like a human delivery rather than a rendered vocal layer.",
-        reportFocus: "Explain how the next pass should improve intimacy, expression, dynamic movement, and listener connection.",
+        purpose: "Evaluate expression and emotional delivery through listening without treating subjective impressions as proof of AI origin.",
+        reportFocus: "Discuss possible revisions to intimacy, expression and dynamic movement when listening confirms they are appropriate.",
       },
       {
         title: "Technical Risk",
@@ -358,7 +364,7 @@ export function buildV42PathSpecificReportSections(reportPath = "General AI Draf
     return [
       {
         title: "Arrangement Movement",
-        purpose: "Check whether sections evolve naturally instead of feeling like repeated generated blocks.",
+        purpose: "Evaluate section development, repetition and musical variation through listening.",
         reportFocus: "Mention intro, verse, hook, breakdown, transitions, fills, automation, and musical variation.",
       },
       {
@@ -377,19 +383,19 @@ export function buildV42PathSpecificReportSections(reportPath = "General AI Draf
   if (normalizedPath.includes("before / after")) {
     return [
       {
-        title: "Improvement Check",
-        purpose: "Compare whether the humanized version clearly improves the original draft.",
-        reportFocus: "Mention what changed in feel, texture, clarity, movement, and client-readiness.",
+        title: "Producer Listening Comparison",
+        purpose: "Compare both recordings through listening without assuming improvement.",
+        reportFocus: "Document producer-confirmed changes in feel, texture, clarity and movement. Assess delivery readiness separately.",
       },
       {
         title: "Remaining Gap",
-        purpose: "Identify what still needs attention after the humanized edit.",
+        purpose: "Identify any remaining concerns confirmed through producer listening.",
         reportFocus: "Explain whether the next pass should focus on polish, emotional movement, harshness control, or arrangement clarity.",
       },
       {
         title: "Client Explanation",
         purpose: priorityLabel,
-        reportFocus: "Use simple before/after language so the client understands the value of the humanized revision.",
+        reportFocus: "Describe confirmed changes in clear client wording without overstating their musical benefit.",
       },
     ];
   }
@@ -398,12 +404,12 @@ export function buildV42PathSpecificReportSections(reportPath = "General AI Draf
     {
       title: "Overall Human Feel",
       purpose: "Check whether the draft feels intentional, emotional, and trustworthy.",
-      reportFocus: `Use the ${genreFocus} context to explain the strongest humanization opportunity.`,
+      reportFocus: `Use the ${genreFocus} context to guide listening and identify any confirmed revision opportunity.`,
     },
     {
       title: "Main Revision Direction",
-      purpose: "Turn the analysis into one clear next-pass direction.",
-      reportFocus: "Avoid overwhelming the client with every technical detail. Lead with the main fix.",
+      purpose: "Use technical indicators and listening findings to decide whether a revision is needed.",
+      reportFocus: "Explain the most relevant confirmed findings and proposed next steps without inventing a required correction.",
     },
     {
       title: "Technical Risk",
@@ -421,6 +427,8 @@ export function buildV42PathSpecificReportText(projectSession = defaultProjectSe
   return [
     "SOULFRAME V4.2 PATH-SPECIFIC REPORT BUILDER",
     "",
+    "Suggested listening objectives, not detected musical defects. Producer listening and approval are required before client delivery.",
+    "",
     `Report path: ${context.reportPath}`,
     `Genre focus: ${context.genreFocus}`,
     "",
@@ -434,31 +442,59 @@ export function buildV42PathSpecificReportText(projectSession = defaultProjectSe
   ].join(newline);
 }
 
-export function buildV42ClientToneDrafts(projectSession = defaultProjectSession, reviewMode = "draft", analysis = null) {
-  const context = buildV42ReportContext(projectSession, reviewMode, analysis);
-  const genreProfile = buildV42GenreRecommendationProfile(context.genreFocus, context.reportPath, analysis);
-  const reportSections = buildV42PathSpecificReportSections(context.reportPath, context.genreFocus, analysis);
-  const mainMove = context.suggestedEditOrder[0] || "Shape the next pass around the clearest humanization priority.";
-  const sectionFocus = reportSections[0]?.title || "Humanization Focus";
-  const clientAngle = genreProfile.clientAngle;
-  const difficulty = context.difficulty.label;
-  const priority = context.priorityScore === null ? "not scored yet" : `${context.priorityScore}/100`;
+export function buildV42ClientToneDrafts(
+  projectSession = defaultProjectSession,
+  reviewMode = "draft",
+  analysis = null,
+  comparisonAnalyses = null
+) {
+  const context = buildV42ReportContext(
+    projectSession,
+    reviewMode,
+    analysis
+  );
+
+  const ready = analysis?.status === "Ready";
+
+  const comparisonComplete =
+    reviewMode === "compare" &&
+    comparisonAnalyses?.draft?.status === "Ready" &&
+    comparisonAnalyses?.revised?.status === "Ready";
+
+  const evidenceStatus = !ready
+    ? "Technical analysis is pending."
+    : reviewMode === "compare"
+      ? comparisonComplete
+        ? "Both recordings have completed technical analysis."
+        : "Technical analysis is available for a recording, but comparison completion is not established here."
+      : "Technical analysis of the supplied recording is available.";
+
+  const priority = ready && context.priorityScore !== null
+    ? `The humanization review priority is ${context.priorityScore}/100, a signal-based heuristic.`
+    : "No completed technical review priority is available.";
+
+  const nextMove =
+    context.suggestedEditOrder[0] ||
+    "Complete the required technical analysis.";
+
+  const approval =
+    "Technical indicators do not establish musical improvement. Producer listening and approval are required before sharing.";
 
   return [
     {
       tone: "Professional",
-      bestFor: "Formal client updates, project records, and polished delivery notes.",
-      draft: `I reviewed the track through SoulFrame's ${context.reportPath.toLowerCase()} path. The current focus is ${sectionFocus.toLowerCase()}, with a ${difficulty.toLowerCase()} revision profile and a humanization priority of ${priority}. The next pass should focus on this first: ${mainMove} ${clientAngle}`,
+      bestFor: "Formal draft client updates and project records.",
+      draft: `SoulFrame report draft. ${evidenceStatus} ${priority} Proposed review step: ${nextMove} ${approval}`,
     },
     {
       tone: "Encouraging",
-      bestFor: "Clients who need reassurance that the track is moving in the right direction.",
-      draft: `The track has a clear direction, and the next revision can make it feel more natural and intentional. SoulFrame is routing this as a ${context.reportPath.toLowerCase()}, so the focus is on ${sectionFocus.toLowerCase()}. The main move now is: ${mainMove} ${clientAngle}`,
+      bestFor: "Constructive discussion of possible next steps.",
+      draft: `We can use the available evidence to guide the next review. ${evidenceStatus} The proposed next step is to confirm the listening findings and agree on any necessary revisions. ${approval}`,
     },
     {
       tone: "Direct",
-      bestFor: "Fast revision notes when the client mainly needs the next action.",
-      draft: `SoulFrame route: ${context.reportPath}. Main focus: ${sectionFocus}. Difficulty: ${difficulty}. Priority: ${priority}. Next move: ${mainMove}`,
+      bestFor: "Concise draft notes about technical review priorities.",
+      draft: `${evidenceStatus} ${priority} Next step: ${nextMove} ${approval}`,
     },
   ];
 }
@@ -485,22 +521,25 @@ export function buildV42ClientToneDraftText(projectSession = defaultProjectSessi
 }
 
 export function buildV42BeforeAfterExplanation(draftAnalysis = null, humanizedAnalysis = null) {
-  const draftReady = draftAnalysis && draftAnalysis.status === "Ready";
-  const humanizedReady = humanizedAnalysis && humanizedAnalysis.status === "Ready";
+  const draftReady = draftAnalysis?.status === "Ready";
+  const humanizedReady = humanizedAnalysis?.status === "Ready";
+
+  const approvalNote =
+    "Musical improvement still requires producer confirmation by ear. Producer approval is required before client delivery.";
 
   if (!draftReady && !humanizedReady) {
     return {
       mode: "Waiting for comparison",
-      headline: "SoulFrame needs an original draft and a humanized edit before it can explain the before/after difference.",
+      headline: "Technical analysis of both recordings is required before comparison.",
       improvementLabel: "Waiting",
       priorityChange: "Not available yet",
-      mainExplanation: "Use Before / After Review mode when both versions are ready.",
+      mainExplanation: "No technical comparison is available.",
       producerFocus: [
-        "Upload or load the original AI draft.",
-        "Upload or load the humanized edit.",
-        "Use the comparison to explain what changed in simple client-safe language.",
+        "Upload and analyze the original recording.",
+        "Upload and analyze the revised recording.",
+        "Compare both recordings by listening before drawing musical conclusions.",
       ],
-      clientSafeLine: "I will compare the original draft with the humanized version once both versions are available.",
+      clientSafeLine: `Technical comparison is pending. ${approvalNote}`,
     };
   }
 
@@ -509,12 +548,16 @@ export function buildV42BeforeAfterExplanation(draftAnalysis = null, humanizedAn
 
     return {
       mode: "Draft-only explanation",
-      headline: "SoulFrame has the original draft, but it still needs the humanized edit for a true comparison.",
+      headline: "Original technical analysis is available; revised analysis is pending.",
       improvementLabel: "Comparison incomplete",
-      priorityChange: `Original draft humanization priority: ${draftScore}/100`,
-      mainExplanation: "The current report can explain what needs work, but it cannot yet prove what improved.",
-      producerFocus: buildV42SuggestedEditOrder(draftAnalysis).slice(0, 3),
-      clientSafeLine: "The draft has been reviewed, and the next step is to compare it against the humanized edit once that version is ready.",
+      priorityChange: `Original draft humanization priority: ${draftScore}/100 (heuristic)`,
+      mainExplanation: "The original recording can be reviewed technically, but no before/after conclusion is available.",
+      producerFocus: [
+        "Complete technical analysis of the revised recording.",
+        "Confirm original technical indicators through listening.",
+        "Compare both recordings before deciding on revisions.",
+      ],
+      clientSafeLine: `Technical analysis of the original recording is available. Comparison requires the revised recording. ${approvalNote}`,
     };
   }
 
@@ -523,55 +566,85 @@ export function buildV42BeforeAfterExplanation(draftAnalysis = null, humanizedAn
 
     return {
       mode: "Humanized-only explanation",
-      headline: "SoulFrame has the humanized version, but it still needs the original draft to explain the improvement clearly.",
+      headline: "Revised technical analysis is available; original analysis is pending.",
       improvementLabel: "Comparison incomplete",
-      priorityChange: `Humanized edit humanization priority: ${humanizedScore}/100`,
-      mainExplanation: "The current report can describe the edited version, but it cannot show what changed from the original.",
-      producerFocus: buildV42SuggestedEditOrder(humanizedAnalysis).slice(0, 3),
-      clientSafeLine: "The humanized version is ready for review, and the original draft can be added if a clearer before/after explanation is needed.",
+      priorityChange: `Humanized edit humanization priority: ${humanizedScore}/100 (heuristic)`,
+      mainExplanation: "The revised recording can be reviewed technically, but changes from the original cannot yet be established.",
+      producerFocus: [
+        "Complete technical analysis of the original recording.",
+        "Review revised technical indicators through listening.",
+        "Compare both recordings before deciding on further revisions.",
+      ],
+      clientSafeLine: `Technical analysis of the revised recording is available. Comparison requires the original recording. ${approvalNote}`,
     };
   }
 
   const draftScore = getHumanizationPriorityScore(draftAnalysis);
   const humanizedScore = getHumanizationPriorityScore(humanizedAnalysis);
-  const scoreChange = draftScore - humanizedScore;
-  const improved = scoreChange > 0;
-  const unchanged = scoreChange === 0;
 
-  const brightnessImproved = draftAnalysis.brightness === "Bright / Potentially Harsh" && humanizedAnalysis.brightness !== "Bright / Potentially Harsh";
-  const textureImproved = draftAnalysis.textureStability === "Unstable / Busy" && humanizedAnalysis.textureStability !== "Unstable / Busy";
-  const dynamicsImproved = draftAnalysis.dynamics === "Compressed" && humanizedAnalysis.dynamics !== "Compressed";
-  const clippingImproved = (draftAnalysis.clippingRisk === "Medium" || draftAnalysis.clippingRisk === "High") && humanizedAnalysis.clippingRisk === "Low";
+  const direction = humanizedScore < draftScore
+    ? "Lower review priority"
+    : humanizedScore > draftScore
+      ? "Higher review priority"
+      : "Unchanged review priority";
 
-  const improvements = [
-    brightnessImproved ? "Top-end harshness appears more controlled in the humanized edit." : null,
-    textureImproved ? "Generated texture movement appears more stable and intentional." : null,
-    dynamicsImproved ? "Dynamic movement appears less compressed and more natural." : null,
-    clippingImproved ? "Headroom and clipping risk appear cleaner in the humanized edit." : null,
-  ].filter(Boolean);
+  const indicatorChanges = [];
 
-  if (improvements.length === 0) {
-    improvements.push(
-      improved
-        ? "The humanized edit shows a better overall priority score, but the producer should still confirm the musical feel by ear."
-        : "The difference is subtle, so the report should focus on what still needs attention rather than overstating the improvement."
+  if (draftAnalysis.brightness !== humanizedAnalysis.brightness) {
+    indicatorChanges.push(
+      "Brightness indicator changed. Confirm the suitability of the tonal balance by listening."
     );
   }
 
+  if (draftAnalysis.textureStability !== humanizedAnalysis.textureStability) {
+    indicatorChanges.push(
+      "Texture indicator changed. This does not establish AI origin, arrangement quality or musical authenticity."
+    );
+  }
+
+  if (draftAnalysis.dynamics !== humanizedAnalysis.dynamics) {
+    indicatorChanges.push(
+      "Dynamics indicator changed. Wider or narrower dynamics are not inherently better."
+    );
+  }
+
+  if (draftAnalysis.clippingRisk !== humanizedAnalysis.clippingRisk) {
+    const risks = ["Low", "Medium", "High"];
+    const originalRisk = risks.indexOf(draftAnalysis.clippingRisk);
+    const revisedRisk = risks.indexOf(humanizedAnalysis.clippingRisk);
+
+    if (originalRisk < 0 || revisedRisk < 0) {
+      indicatorChanges.push(
+        "Clipping risk comparison is unavailable because an indicator is unknown."
+      );
+    } else {
+      indicatorChanges.push(
+        `${revisedRisk < originalRisk ? "Lower" : "Higher"} estimated clipping risk in the revised recording. Confirm source integrity and audible distortion separately.`
+      );
+    }
+  }
+
+  if (!indicatorChanges.length) {
+    indicatorChanges.push(
+      "No change was identified in the compared categorical indicators. This does not establish that the recordings sound identical."
+    );
+  }
+
+  const priorityChange =
+    `Original: ${draftScore}/100 → Humanized: ${humanizedScore}/100 (heuristic)`;
+
   return {
     mode: "Before / After explanation",
-    headline: improved
-      ? "The humanized edit appears to reduce the main humanization risk."
-      : unchanged
-        ? "The humanized edit appears close to the original in measured humanization priority."
-        : "The humanized edit may still need another pass before it clearly improves the original draft.",
-    improvementLabel: improved ? "Improved" : unchanged ? "Similar" : "Needs another pass",
-    priorityChange: `Original: ${draftScore}/100 → Humanized: ${humanizedScore}/100`,
-    mainExplanation: improvements[0],
-    producerFocus: improvements,
-    clientSafeLine: improved
-      ? "The measured indicators suggest reduced technical risk in the humanized version. Musical improvement still requires producer confirmation by ear."
-      : "The comparison shows that another focused pass may be needed before presenting the edit as a clear improvement.",
+    headline: `${direction} in the signal-based review heuristic.`,
+    improvementLabel: direction,
+    priorityChange,
+    mainExplanation: `${indicatorChanges[0]} Technical indicators do not establish musical improvement.`,
+    producerFocus: [
+      ...indicatorChanges,
+      "Confirm the actual listening outcome and any remaining revision priorities.",
+      "Review and approve the client-facing report before delivery.",
+    ],
+    clientSafeLine: `${direction}. ${priorityChange}. These scores are signal-based heuristics, not musical quality assessments. ${approvalNote}`,
   };
 }
 
@@ -605,14 +678,23 @@ export function buildV42SmartReportComposer(projectSession = defaultProjectSessi
   const context = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
   const genreProfile = buildV42GenreRecommendationProfile(context.genreFocus, context.reportPath, activeAnalysis);
   const reportSections = buildV42PathSpecificReportSections(context.reportPath, context.genreFocus, activeAnalysis);
-  const toneDrafts = buildV42ClientToneDrafts(projectSession, reviewMode, activeAnalysis);
+  const analysisComplete =
+    draftAnalysis?.status === "Ready" &&
+    (reviewMode !== "compare" || humanizedAnalysis?.status === "Ready");
+
+  const toneDrafts = buildV42ClientToneDrafts(
+    projectSession,
+    reviewMode,
+    activeAnalysis,
+    { draft: draftAnalysis, revised: humanizedAnalysis }
+  );
   const beforeAfter = buildV42BeforeAfterExplanation(draftAnalysis, humanizedAnalysis);
   const selectedTone = toneDrafts.find((item) => item.tone === "Professional") || toneDrafts[0];
 
   const reportTitle = `${context.reportPath} — ${context.genreFocus}`;
   const confidenceLine = context.priorityScore === null
-    ? "SoulFrame is waiting for active analysis before giving a final humanization priority."
-    : `Humanization priority is ${context.priorityScore}/100, with a ${context.difficulty.label.toLowerCase()} revision profile.`;
+    ? "No completed signal-based review priority is available."
+    : `Humanization review priority is ${context.priorityScore}/100 (heuristic). Actual revision difficulty requires producer assessment.`;
 
   return {
     version: "v4.2",
@@ -625,13 +707,13 @@ export function buildV42SmartReportComposer(projectSession = defaultProjectSessi
     producerPlan: context.suggestedEditOrder.slice(0, 4),
     reportSections,
     clientReadySummary: selectedTone.draft,
-    beforeAfterLine: beforeAfter.clientSafeLine,
+    beforeAfterLine: reviewMode === "compare" ? beforeAfter.clientSafeLine : "Before/after comparison is not required for draft review.",
     exportReadiness: [
-      activeAnalysis && activeAnalysis.status === "Ready" ? "Audio analysis available" : "Waiting for audio analysis",
+      analysisComplete ? "Required technical analysis complete" : "Waiting for required technical analysis",
       context.reportPath ? "Report path selected" : "Report path waiting",
       context.genreFocus ? "Genre focus selected" : "Genre focus waiting",
       reportSections.length >= 3 ? "Path-specific sections ready" : "Report sections incomplete",
-      selectedTone?.draft ? "Client tone draft ready" : "Client tone draft waiting",
+      selectedTone?.draft ? "Client wording draft available for producer review" : "Client tone draft waiting",
     ],
   };
 }
@@ -651,13 +733,13 @@ export function buildV42SmartReportComposerText(projectSession = defaultProjectS
     "EXECUTIVE SUMMARY",
     report.executiveSummary,
     "",
-    "CONFIDENCE LINE",
+    "TECHNICAL REVIEW GUIDANCE",
     report.confidenceLine,
     "",
     "PRODUCER PLAN",
     ...report.producerPlan.map((item, index) => `${index + 1}. ${item}`),
     "",
-    "CLIENT-READY SUMMARY",
+    "CLIENT SUMMARY DRAFT",
     report.clientReadySummary,
     "",
     "BEFORE/AFTER LINE",
@@ -671,14 +753,23 @@ export function buildV42SmartReportComposerText(projectSession = defaultProjectS
 export function buildV42ReportQualityGate(projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
   const composedReport = buildV42SmartReportComposer(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
-  const beforeAfter = buildV42BeforeAfterExplanation(draftAnalysis, humanizedAnalysis);
+  const draftReady = draftAnalysis?.status === "Ready";
+  const revisedReady =
+    reviewMode === "compare" &&
+    humanizedAnalysis?.status === "Ready";
+
+  const analysisAvailable = draftReady || revisedReady;
+
+  const analysisComplete =
+    draftReady &&
+    (reviewMode !== "compare" || revisedReady);
   const context = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
 
   const checks = [
     {
       label: "Analysis available",
-      passed: !!activeAnalysis && activeAnalysis.status === "Ready",
-      guidance: "Load a real audio file or demo preset before treating the report as final.",
+      passed: analysisAvailable,
+      guidance: "Complete technical analysis of the required recordings. Demo content is not production evidence.",
     },
     {
       label: "Report path selected",
@@ -696,14 +787,14 @@ export function buildV42ReportQualityGate(projectSession = defaultProjectSession
       guidance: "The producer plan should include at least three usable revision priorities.",
     },
     {
-      label: "Client summary is ready",
-      passed: composedReport.clientReadySummary && composedReport.clientReadySummary.length > 120,
-      guidance: "The client summary should be clear enough to send without heavy rewriting.",
+      label: "Client summary draft available",
+      passed: typeof composedReport.clientReadySummary === "string" && composedReport.clientReadySummary.trim().length > 120,
+      guidance: "A generated summary is only a draft. Verify its accuracy and approve its wording before sharing.",
     },
     {
-      label: "Before/after explanation handled",
-      passed: reviewMode !== "compare" || beforeAfter.improvementLabel !== "Waiting",
-      guidance: "For comparison reports, make sure both original and humanized versions are available.",
+      label: "Before/after analysis complete or not required",
+      passed: reviewMode !== "compare" || analysisComplete,
+      guidance: "For comparison reports, complete technical analysis of both recordings before interpreting changes.",
     },
   ];
 
@@ -711,23 +802,42 @@ export function buildV42ReportQualityGate(projectSession = defaultProjectSession
   const score = Math.round((passedCount / checks.length) * 100);
 
   let label = "Needs setup";
-  let recommendation = "Complete the missing setup steps before presenting this as a finished SoulFrame report.";
+  let recommendation =
+    "Complete the missing report preparation steps.";
 
-  if (score >= 85) {
-    label = "Client-ready";
-    recommendation = "The report is structured enough to share after a final producer read-through.";
+  if (!analysisAvailable) {
+    label = "Awaiting analysis";
+    recommendation =
+      "Complete technical analysis before drawing conclusions about the recording.";
+  } else if (!analysisComplete) {
+    label = "Analysis incomplete";
+    recommendation =
+      "Complete technical analysis of both recordings before interpreting before/after changes.";
+  } else if (score >= 85) {
+    label = "Structured report draft";
+    recommendation =
+      "The report preparation checks indicate a well-structured draft. Verify the technical findings and listening outcomes.";
   } else if (score >= 60) {
-    label = "Producer-ready";
-    recommendation = "The report is useful internally, but one focused pass would make the client-facing version stronger.";
+    label = "Producer review required";
+    recommendation =
+      "Review the technical findings and improve the report structure before preparing client-facing material.";
   } else if (score >= 35) {
     label = "Draft report";
-    recommendation = "The report has a direction, but it still needs better intake, analysis, or client wording.";
+    recommendation =
+      "Improve the intake details, evidence interpretation or report wording.";
   }
+
+  recommendation +=
+    " The preparation score is not a musical quality assessment or delivery approval. Producer listening and approval are required before client delivery.";
 
   return {
     version: "v4.2",
     feature: "Report Quality Gate",
     score,
+    scoreType: "report-preparation",
+    analysisAvailable,
+    analysisComplete,
+    producerApprovalRequired: true,
     label,
     recommendation,
     passedCount,
@@ -744,7 +854,7 @@ export function buildV42ReportQualityGateText(projectSession = defaultProjectSes
   return [
     "SOULFRAME V4.2 REPORT QUALITY GATE",
     "",
-    `Score: ${gate.score}/100`,
+    `Score: ${gate.score}/100 (report preparation checks only)`,
     `Status: ${gate.label}`,
     `Passed: ${gate.passedCount}/${gate.totalChecks}`,
     "",
@@ -764,8 +874,8 @@ export function buildV42ReportOutputPack(projectSession = defaultProjectSession,
   const qualityGate = buildV42ReportQualityGate(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
   const context = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
-  const toneDrafts = buildV42ClientToneDrafts(projectSession, reviewMode, activeAnalysis);
-  const beforeAfter = buildV42BeforeAfterExplanation(draftAnalysis, humanizedAnalysis);
+
+
 
   const producerBrief = [
     `Report: ${composedReport.reportTitle}`,
@@ -774,18 +884,18 @@ export function buildV42ReportOutputPack(projectSession = defaultProjectSession,
     "Producer plan:",
     ...composedReport.producerPlan.map((item, index) => `${index + 1}. ${item}`),
     "",
-    `Quality gate: ${qualityGate.label} (${qualityGate.score}/100)`,
+    `Quality gate: ${qualityGate.label} (${qualityGate.score}/100; preparation checks only)`,
     `Next action: ${qualityGate.recommendation}`,
   ].join(String.fromCharCode(10));
 
-  const clientUpdate = toneDrafts.find((item) => item.tone === "Professional")?.draft || composedReport.clientReadySummary;
+  const clientUpdate = composedReport.clientReadySummary;
 
   const revisionChecklist = [
     "Revision Checklist",
     ...context.suggestedEditOrder.map((item, index) => `${index + 1}. ${item}`),
     "",
     "Before/After note:",
-    beforeAfter.clientSafeLine,
+    composedReport.beforeAfterLine,
     "",
     "Quality checks:",
     ...qualityGate.checks.map((check) => `${check.passed ? "[x]" : "[ ]"} ${check.label}`),
@@ -842,29 +952,29 @@ export function buildV42FinalReportHandoff(projectSession = defaultProjectSessio
 
   const handoffSteps = [
     {
-      label: "Confirm producer direction",
-      done: qualityGate.score >= 60,
-      note: qualityGate.score >= 60
+      label: "Producer direction draft available",
+      done: qualityGate.analysisComplete && qualityGate.score >= 60,
+      note: qualityGate.analysisComplete && qualityGate.score >= 60
         ? "The report direction is clear enough for producer review."
         : "Tighten the intake, analysis, or report path before using this as the main direction.",
     },
     {
-      label: "Choose client tone",
-      done: outputPack.clientUpdate && outputPack.clientUpdate.length > 100,
-      note: "Use the client update if the wording matches the relationship and project context.",
+      label: "Client wording draft available",
+      done: qualityGate.analysisComplete && typeof outputPack.clientUpdate === "string" && outputPack.clientUpdate.trim().length > 100,
+      note: "Review and approve the generated client wording before sharing.",
     },
     {
-      label: "Check revision task order",
-      done: composedReport.producerPlan.length >= 3,
+      label: "Proposed revision tasks available",
+      done: qualityGate.analysisComplete && composedReport.producerPlan.length >= 3,
       note: "The revision checklist should guide the next edit pass without overwhelming the workflow.",
     },
     {
-      label: "Review before/after clarity",
-      done: reviewMode !== "compare" || composedReport.beforeAfterLine.length > 80,
-      note: "Comparison projects should explain what improved without overselling the result.",
+      label: "Before/after evidence available or not required",
+      done: reviewMode !== "compare" || qualityGate.analysisComplete,
+      note: "Comparison requires both technical analyses. Musical conclusions require producer listening.",
     },
     {
-      label: "Final human read-through",
+      label: "Producer listening review and approval",
       done: false,
       note: "SoulFrame can structure the report, but the producer still makes the final judgement before sending.",
     },
@@ -876,18 +986,30 @@ export function buildV42FinalReportHandoff(projectSession = defaultProjectSessio
   let handoffStatus = "Needs producer review";
   let finalRecommendation = "Review the output pack carefully before using it in a client message.";
 
-  if (handoffScore >= 80 && qualityGate.score >= 80) {
-    handoffStatus = "Ready for final read-through";
-    finalRecommendation = "The report is ready for a final human read-through before export or client sharing.";
+  if (!qualityGate.analysisAvailable) {
+    handoffStatus = "Awaiting analysis";
+    finalRecommendation = "Complete technical analysis of the required recordings.";
+  } else if (!qualityGate.analysisComplete) {
+    handoffStatus = "Analysis incomplete";
+    finalRecommendation = "Complete both technical analyses before drawing comparison conclusions.";
+  } else if (handoffScore >= 80 && qualityGate.score >= 80) {
+    handoffStatus = "Structured handoff draft";
+    finalRecommendation = "Review the technical evidence, verify listening outcomes and approve the report wording.";
   } else if (handoffScore >= 60) {
-    handoffStatus = "Almost ready";
-    finalRecommendation = "The report has a strong structure, but one pass on wording and context would help.";
+    handoffStatus = "Handoff draft needs review";
+    finalRecommendation = "Improve the report structure, evidence interpretation and wording.";
   }
+
+  finalRecommendation +=
+    " The handoff score measures preparation checks only. Producer listening and approval are required before client delivery.";
 
   return {
     version: "v4.2",
     feature: "Final Report Handoff",
     handoffScore,
+    scoreType: "handoff-preparation",
+    analysisComplete: qualityGate.analysisComplete,
+    producerApprovalRequired: true,
     handoffStatus,
     finalRecommendation,
     reportTitle: composedReport.reportTitle,
@@ -910,7 +1032,7 @@ export function buildV42FinalReportHandoffText(projectSession = defaultProjectSe
     "SOULFRAME V4.2 FINAL REPORT HANDOFF",
     "",
     `Report: ${handoff.reportTitle}`,
-    `Handoff score: ${handoff.handoffScore}/100`,
+    `Handoff score: ${handoff.handoffScore}/100 (preparation checks only)`,
     `Status: ${handoff.handoffStatus}`,
     `Quality gate: ${handoff.qualityGateLabel} (${handoff.qualityGateScore}/100)`,
     "",
@@ -939,28 +1061,28 @@ export function buildV42ReportExportManifest(projectSession = defaultProjectSess
       fileLabel: "Producer Brief",
       suggestedFilename: `${safeProjectName.replace(/\s+/g, "_")}_producer_brief_v4_2.txt`,
       source: "V4.2 Report Output Pack",
-      ready: outputPack.producerBrief.length > 120,
+      ready: qualityGate.analysisComplete && (outputPack.producerBrief.length > 120),
       purpose: "Internal production direction for the next humanization pass.",
     },
     {
       fileLabel: "Client Update",
       suggestedFilename: `${safeProjectName.replace(/\s+/g, "_")}_client_update_v4_2.txt`,
       source: "V4.2 Client Tone Drafts",
-      ready: outputPack.clientUpdate.length > 100,
-      purpose: "Client-safe communication explaining the revision direction.",
+      ready: qualityGate.analysisComplete && (outputPack.clientUpdate.length > 100),
+      purpose: "Draft client communication requiring producer listening review and approval.",
     },
     {
       fileLabel: "Revision Checklist",
       suggestedFilename: `${safeProjectName.replace(/\s+/g, "_")}_revision_checklist_v4_2.txt`,
       source: "V4.2 Suggested Edit Order",
-      ready: outputPack.revisionChecklist.length > 100,
+      ready: qualityGate.analysisComplete && (outputPack.revisionChecklist.length > 100),
       purpose: "Practical task list before final polish or delivery.",
     },
     {
       fileLabel: "Full Smart Report",
       suggestedFilename: `${safeProjectName.replace(/\s+/g, "_")}_smart_report_v4_2.txt`,
       source: "V4.2 Smart Report Composer",
-      ready: composedReport.exportReadiness.filter((item) => !item.toLowerCase().includes("waiting")).length >= 3,
+      ready: qualityGate.analysisComplete && (composedReport.exportReadiness.filter((item) => !item.toLowerCase().includes("waiting")).length >= 3),
       purpose: "Complete structured summary of the active SoulFrame report.",
     },
   ];
@@ -978,9 +1100,14 @@ export function buildV42ReportExportManifest(projectSession = defaultProjectSess
     readyCount,
     totalItems: manifestItems.length,
     manifestItems,
-    exportRecommendation: readyCount === manifestItems.length
-      ? "All V4.2 report outputs are structured and ready for a final human read-through before export."
-      : "Some report outputs still need review before the export pack should be treated as complete.",
+    analysisComplete: qualityGate.analysisComplete,
+    readinessType: "draft-preparation",
+    producerApprovalRequired: true,
+    exportRecommendation: !qualityGate.analysisComplete
+      ? "Technical analysis is incomplete. Available exports are working drafts, not completed assessments."
+      : readyCount === manifestItems.length
+        ? "All report output drafts satisfy the preparation checks. Producer listening and approval are required before client delivery."
+        : "Some report drafts still need preparation or review. Producer listening and approval are required before client delivery.",
   };
 }
 
@@ -996,7 +1123,7 @@ export function buildV42ReportExportManifestText(projectSession = defaultProject
     `Created: ${manifest.createdAt}`,
     `Quality gate: ${manifest.qualityGate}`,
     `Handoff status: ${manifest.handoffStatus}`,
-    `Ready outputs: ${manifest.readyCount}/${manifest.totalItems}`,
+    `Prepared output drafts: ${manifest.readyCount}/${manifest.totalItems}`,
     "",
     "EXPORT RECOMMENDATION",
     manifest.exportRecommendation,
@@ -1019,20 +1146,27 @@ export function buildV42ReportControlCenter(projectSession = defaultProjectSessi
   const manifest = buildV42ReportExportManifest(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const outputPack = buildV42ReportOutputPack(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
-  let nextMove = "Load or analyze audio before using the report outputs.";
-  if (qualityGate.score >= 85 && handoff.handoffScore >= 80) {
-    nextMove = "Do a final human read-through, then use the client update or export pack.";
-  } else if (qualityGate.score >= 60) {
-    nextMove = "Use the producer brief internally, then tighten client wording before sharing.";
-  } else if (activeAnalysis && activeAnalysis.status === "Ready") {
-    nextMove = "Improve project intake details so SoulFrame can route the report more precisely.";
+  let nextMove = "Complete technical analysis of the required recordings.";
+  if (qualityGate.analysisAvailable && !qualityGate.analysisComplete) {
+    nextMove = "Complete both technical analyses before interpreting comparison findings.";
+  } else if (qualityGate.analysisComplete && qualityGate.score >= 85 && handoff.handoffScore >= 80) {
+    nextMove = "Verify technical findings through producer listening, review the report draft and approve its wording.";
+  } else if (qualityGate.analysisComplete && qualityGate.score >= 60) {
+    nextMove = "Review the producer brief internally and refine the report draft.";
+  } else if (qualityGate.analysisComplete) {
+    nextMove = "Improve the project intake and evidence interpretation.";
   }
 
-  const recommendedOutput = qualityGate.score >= 80
-    ? "Client Update"
-    : qualityGate.score >= 60
-      ? "Producer Brief"
-      : "Revision Checklist";
+  nextMove +=
+    " Producer listening and approval are required before client delivery.";
+
+  const recommendedOutput = !qualityGate.analysisComplete
+    ? "Revision Checklist"
+    : qualityGate.score >= 80
+      ? "Client Update"
+      : qualityGate.score >= 60
+        ? "Producer Brief"
+        : "Revision Checklist";
 
   const controlCards = [
     {
@@ -1051,7 +1185,7 @@ export function buildV42ReportControlCenter(projectSession = defaultProjectSessi
       note: handoff.handoffStatus,
     },
     {
-      label: "Exports Ready",
+      label: "Prepared output drafts",
       value: `${manifest.readyCount}/${manifest.totalItems}`,
       note: manifest.exportRecommendation,
     },
@@ -1072,7 +1206,7 @@ export function buildV42ReportControlCenter(projectSession = defaultProjectSessi
     controlCards,
     warnings,
     clientUpdatePreview: outputPack.clientUpdate,
-    statusLabel: qualityGate.score >= 85 ? "Ready for final review" : qualityGate.score >= 60 ? "Usable with producer review" : "Needs setup",
+    statusLabel: qualityGate.label, analysisComplete: qualityGate.analysisComplete, producerApprovalRequired: true,
   };
 }
 

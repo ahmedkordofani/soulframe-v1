@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { getReportEvidenceContext } from "../src/report/reportEvidenceContext.js";
 
 const source = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const start = source.indexOf("function buildFullReportText(");
@@ -9,10 +10,22 @@ const end = source.indexOf("function makeSafeFileName(", start);
 
 assert.ok(start >= 0 && end > start);
 
+const updateStart = source.indexOf("function buildClientUpdate(");
+const updateEnd = source.indexOf("const DEMO_REPORT_DISCLOSURE =", updateStart);
+
+assert.ok(updateStart >= 0 && updateEnd > updateStart);
+
+const updateSource = source.slice(updateStart, updateEnd);
+
 const buildReport = runInNewContext(
-  `${source.slice(start, end)}\nbuildFullReportText`,
+  `${updateSource}\n${source.slice(start, end)}\nbuildFullReportText`,
   {
     DEMO_REPORT_DISCLOSURE: "Illustrative demo preset.",
+    getReportEvidenceContext,
+    defaultProjectSession: {},
+    buildAudioFactsSentence: (_metadata, analysis, label) =>
+      analysis?.status === "Ready" ? `${label}: measured audio data.` : "",
+    buildArtifactClueSentence: () => "",
     getSessionValue: (session, key) => session[key] || "Not specified",
     buildAudioFactRows: () => [{ label: "Draft Channels", value: "2" }],
     buildBeforeAfterComparison: () => [],
@@ -35,7 +48,7 @@ const buildReport = runInNewContext(
   }
 );
 
-function makeReport(reportTone) {
+function makeReport(reportTone, overrides = {}) {
   return buildReport({
     report: {
       verdict: "Demo verdict",
@@ -54,6 +67,7 @@ function makeReport(reportTone) {
     reviewMode: "draft",
     projectSession: {
       projectName: "Test Recording",
+      projectOrigin: "demo",
       clientName: "Test Client",
     },
     draftAudioMetadata: null,
@@ -62,6 +76,7 @@ function makeReport(reportTone) {
     humanizedAudioAnalysis: null,
     clientUpdate: "Draft client update requiring producer review.",
     reportTone,
+    ...overrides,
   });
 }
 
@@ -108,4 +123,182 @@ test("both export formats identify demo verdicts and scores", () => {
     assert.doesNotMatch(text, /^Verdict: /m);
     assert.doesNotMatch(text, /^SoulFrame Score: /m);
   }
+});
+
+
+const productionSession = {
+  projectName: "Production Recording",
+  clientName: "Production Client",
+  projectOrigin: "project",
+  producerNotes: "PRIVATE_SESSION_NOTE",
+};
+
+const ready = { status: "Ready" };
+
+function assertNoDemoContent(text) {
+  assert.doesNotMatch(
+    text,
+    /ASSESSMENT SOURCE: DEMO PRESET/
+  );
+
+  assert.doesNotMatch(
+    text,
+    /Demo Preset Verdict|Demo Preset Humanization Score|Demo Preset Summary/
+  );
+
+  assert.doesNotMatch(
+    text,
+    /SAMPLE PRIORITIES|SAMPLE ISSUES/
+  );
+
+  assert.doesNotMatch(
+    text,
+    /79\/100|Demo verdict|Illustrative report|Example issue/
+  );
+
+  assert.doesNotMatch(
+    text,
+    /STALE_CLIENT_UPDATE|PRIVATE_SESSION_NOTE/
+  );
+}
+
+test("production reports without audio exclude all demo assessments", () => {
+  for (const tone of ["producer", "client"]) {
+    const text = makeReport(tone, {
+      projectSession: productionSession,
+      report: null,
+      clientUpdate: "STALE_CLIENT_UPDATE",
+    });
+
+    assertNoDemoContent(text);
+
+    assert.match(
+      text,
+      /ASSESSMENT SOURCE: PROJECT EVIDENCE/
+    );
+
+    assert.match(
+      text,
+      /Technical audio analysis is pending/
+    );
+
+    assert.match(
+      text,
+      /Original audio analysis is not complete/
+    );
+
+    assert.match(
+      text,
+      /approve this message before sharing/
+    );
+  }
+});
+
+test("legacy project reports remain evidence-only", () => {
+  const text = makeReport("client", {
+    projectSession: {
+      projectName: "Legacy Project",
+      clientName: "Legacy Client",
+    },
+  });
+
+  assertNoDemoContent(text);
+  assert.match(text, /Legacy Project/);
+  assert.match(text, /PROJECT EVIDENCE/);
+});
+
+test("audio context suppresses illustrative demo content", () => {
+  for (const status of ["Queued", "Unavailable", "Ready"]) {
+    const text = makeReport("client", {
+      draftAudioMetadata: { duration: 237 },
+      draftAudioAnalysis: { status },
+    });
+
+    assertNoDemoContent(text);
+    assert.match(text, /PROJECT EVIDENCE/);
+  }
+});
+
+test("partial comparisons do not claim complete before-after evidence", () => {
+  for (const side of ["draft", "revised"]) {
+    const text = makeReport("client", {
+      projectSession: productionSession,
+      reviewMode: "compare",
+      draftAudioAnalysis: side === "draft" ? ready : null,
+      humanizedAudioAnalysis: side === "revised" ? ready : null,
+    });
+
+    assertNoDemoContent(text);
+
+    assert.match(
+      text,
+      /Technical analysis is incomplete/
+    );
+
+    assert.match(
+      text,
+      /both recordings require completed technical analysis/
+    );
+
+    assert.match(
+      text,
+      /no before\/after conclusion is available/
+    );
+
+    assert.doesNotMatch(
+      text,
+      /Both recordings have completed technical analysis/
+    );
+  }
+});
+
+test("complete production comparisons generate fresh evidence-based updates", () => {
+  const text = makeReport("client", {
+    projectSession: productionSession,
+    reviewMode: "compare",
+    draftAudioAnalysis: ready,
+    humanizedAudioAnalysis: ready,
+    clientUpdate: "STALE_CLIENT_UPDATE",
+  });
+
+  assertNoDemoContent(text);
+
+  assert.match(
+    text,
+    /Both recordings have completed technical analysis/
+  );
+
+  assert.match(text, /draft: measured audio data/);
+  assert.match(text, /humanized edit: measured audio data/);
+  assert.match(text, /CLIENT-SAFE ACTION PLAN/);
+
+  assert.match(
+    text,
+    /Technical measurements do not establish musical improvement/
+  );
+
+  assert.doesNotMatch(text, /Comparison pending/);
+});
+
+test("draft reports do not include retained revised analysis", () => {
+  const text = makeReport("client", {
+    projectSession: productionSession,
+    reviewMode: "draft",
+    draftAudioAnalysis: ready,
+    humanizedAudioAnalysis: ready,
+  });
+
+  assertNoDemoContent(text);
+
+  assert.match(text, /draft: measured audio data/);
+
+  assert.doesNotMatch(
+    text,
+    /humanized edit: measured audio data/
+  );
+
+  assert.doesNotMatch(
+    text,
+    /BEFORE \/ AFTER COMPARISON/
+  );
 });
