@@ -20,8 +20,8 @@ function makePcmWav() {
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
   view.setUint16(22, 2, true);
-  view.setUint32(24, 44100, true);
-  view.setUint32(28, 176400, true);
+  view.setUint32(24, 48000, true);
+  view.setUint32(28, 192000, true);
   view.setUint16(32, 4, true);
   view.setUint16(34, 16, true);
   writeTag(36, "data");
@@ -42,13 +42,13 @@ async function analyseWithMockBrowser(sourceBuffer) {
     });
 
     globalThis.window = {
-      AudioContext: class {
+      OfflineAudioContext: class {
         async decodeAudioData() {
           const left = Float32Array.from([0.5, -0.5]);
           const right = Float32Array.from([0.25, -0.25]);
 
           return {
-            sampleRate: 48000,
+            sampleRate: 44100,
             numberOfChannels: 2,
             getChannelData(index) {
               return index === 0 ? left : right;
@@ -56,9 +56,7 @@ async function analyseWithMockBrowser(sourceBuffer) {
           };
         }
 
-        close() {
-          return Promise.resolve();
-        }
+
       },
     };
 
@@ -85,12 +83,12 @@ test("original WAV metadata is distinct from decoded sample rate", async () => {
   assert.deepEqual(result.sourceWav, {
     container: "WAV",
     encoding: "PCM",
-    sampleRate: 44100,
+    sampleRate: 48000,
     bitDepth: 16,
     channels: 2,
   });
 
-  assert.equal(result.sampleRate, 48000);
+  assert.equal(result.sampleRate, 44100);
   assert.equal(result.channels, 2);
   assert.equal(result.stereoBalance.status, "measured");
   assert.equal(result.stereoCorrelation.status, "measured");
@@ -101,6 +99,6 @@ test("unknown source format does not interrupt decoded analysis", async () => {
 
   assert.equal(result.status, "Ready");
   assert.equal(result.sourceWav, null);
-  assert.equal(result.sampleRate, 48000);
+  assert.equal(result.sampleRate, 44100);
   assert.ok(Number.isFinite(result.peak));
 });

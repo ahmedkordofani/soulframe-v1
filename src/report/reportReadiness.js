@@ -1,12 +1,15 @@
+import { getReportEvidenceContext } from "./reportEvidenceContext.js";
+
 export function isReportAnalysisComplete(
   reviewMode,
   draftAnalysis,
   humanizedAnalysis
 ) {
-  return (
-    draftAnalysis?.status === "Ready" &&
-    (reviewMode !== "compare" || humanizedAnalysis?.status === "Ready")
-  );
+  return getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  }).analysisComplete;
 }
 
 export function getReportComparisonEvidenceNote(

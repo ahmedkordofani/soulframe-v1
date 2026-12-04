@@ -1,13 +1,18 @@
+import { getReportEvidenceContext } from "../report/reportEvidenceContext.js";
+
 /**
  * Evidence status reflects loaded browser analysis, not permission to send
  * materials to a client. Approval and final listening remain human decisions.
  */
 export function getV54OutputEvidenceStatus(reviewMode, draftAnalysis, humanizedAnalysis) {
-  const draftReady = draftAnalysis?.status === "Ready";
-  const editReady = humanizedAnalysis?.status === "Ready";
-  const isComparison = reviewMode === "compare";
+  const context = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+  const isComparison = context.reviewMode === "compare";
 
-  if (!draftReady) {
+  if (!context.draftAnalysisReady) {
     return {
       label: "Preview only",
       description: "Analyze an original draft before treating any delivery material as review-backed.",
@@ -15,7 +20,7 @@ export function getV54OutputEvidenceStatus(reviewMode, draftAnalysis, humanizedA
     };
   }
 
-  if (isComparison && !editReady) {
+  if (!context.analysisComplete) {
     return {
       label: "Comparison incomplete",
       description: "The original draft has been analyzed. Add the humanized edit to finish the before/after review.",

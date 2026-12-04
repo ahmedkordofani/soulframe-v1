@@ -8,7 +8,7 @@ test("browser audio workflow analyses both stereo channels", async () => {
   const originalWindow = globalThis.window;
 
   const updates = [];
-  let closeCalls = 0;
+  let decodeCalls = 0;
   let requestedUrl = null;
 
   const channels = [
@@ -25,12 +25,13 @@ test("browser audio workflow analyses both stereo channels", async () => {
     };
 
     globalThis.window = {
-      AudioContext: class {
+      OfflineAudioContext: class {
         async decodeAudioData(data) {
+          decodeCalls += 1;
           assert.ok(data instanceof ArrayBuffer);
 
           return {
-            sampleRate: 48000,
+            sampleRate: 44100,
             numberOfChannels: channels.length,
             getChannelData(index) {
               return channels[index];
@@ -38,10 +39,7 @@ test("browser audio workflow analyses both stereo channels", async () => {
           };
         }
 
-        close() {
-          closeCalls += 1;
-          return Promise.resolve();
-        }
+
       },
     };
 
@@ -56,7 +54,7 @@ test("browser audio workflow analyses both stereo channels", async () => {
 
     assert.equal(result.status, "Ready");
     assert.equal(result.channels, 2);
-    assert.equal(result.sampleRate, 48000);
+    assert.equal(result.sampleRate, 44100);
     assert.equal(result.peak, 1);
     assert.equal(result.peakDb, "0.0 dB");
     assert.equal(result.rms, 0.5);
@@ -71,7 +69,7 @@ assert.equal(result.stereoCorrelation.correlation, null);
     assert.equal(result.clippingRisk, "High");
     assert.ok(Number.isFinite(result.brightnessScore));
     assert.ok(Number.isFinite(result.textureMovement));
-    assert.equal(closeCalls, 1);
+    assert.equal(decodeCalls, 1);
   } finally {
     globalThis.fetch = originalFetch;
 
@@ -100,10 +98,10 @@ test("browser audio workflow reports measured stereo imbalance", async () => {
     });
 
     globalThis.window = {
-      AudioContext: class {
+      OfflineAudioContext: class {
         async decodeAudioData() {
           return {
-            sampleRate: 48000,
+            sampleRate: 44100,
             numberOfChannels: 2,
             getChannelData(index) {
               return channels[index];
@@ -111,9 +109,7 @@ test("browser audio workflow reports measured stereo imbalance", async () => {
           };
         }
 
-        close() {
-          return Promise.resolve();
-        }
+
       },
     };
 

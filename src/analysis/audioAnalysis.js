@@ -1,4 +1,5 @@
 import { measureAudioBuffer } from "./audioMeasurements.js";
+import { decodeAudioForAnalysis } from "./analysisAudioDecoder.js";
 import { measureStereoBalance } from "./stereoBalance.js";
 import { measureStereoCorrelation } from "./stereoCorrelation.js";
 import { parseWavSourceMetadata } from "./wavSourceMetadata.js";
@@ -124,7 +125,6 @@ function getTextureStabilityLabel(textureMovement) {
 }
 
 async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
-  let audioContext = null;
   try {
     if (signal?.aborted) return;
     setAnalysis({ status: "Analyzing audio..." });
@@ -134,9 +134,7 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
     if (signal?.aborted) return;
     const sourceWav = parseWavSourceMetadata(arrayBuffer);
     const sourcePcm16Peak = measurePcm16SourcePeak(arrayBuffer);
-    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-    audioContext = new AudioContextClass();
-    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+    const audioBuffer = await decodeAudioForAnalysis(arrayBuffer);
     if (signal?.aborted) return;
     const {
       peak, rms, dynamicRange, brightnessScore, zeroCrossingRate, textureMovement,
@@ -169,14 +167,6 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
   } catch {
     if (!signal?.aborted) {
       setAnalysis({ status: "Unavailable" });
-    }
-  } finally {
-    if (audioContext) {
-      try {
-        await audioContext.close();
-      } catch {
-        // Cleanup is best-effort; preserve the analysis result.
-      }
     }
   }
 }
@@ -319,7 +309,7 @@ function getHumanizationPriorityNote(analysis) {
   const label = getHumanizationPriorityLabel(score);
 
   if (label === "High Priority") {
-    return "This file should receive a focused humanization pass before client delivery. Prioritize realism, headroom, harshness control, and emotional movement.";
+    return "The signal-based screening suggests a higher priority for focused listening and technical review. Confirm any audible concerns before deciding whether humanization or export adjustments are needed.";
   }
 
   if (label === "Medium Priority") {
@@ -327,7 +317,7 @@ function getHumanizationPriorityNote(analysis) {
   }
 
   if (label === "Low Priority") {
-    return "This file looks technically stable from the current proxy scan. The next pass can focus more on taste, emotion, and final polish.";
+    return "The current signal-based screening suggests a lower review priority. Producer listening and final technical checks remain necessary before deciding whether further revisions are needed.";
   }
 
   return "Upload audio to generate a humanization priority score.";
@@ -545,19 +535,23 @@ function getTechnicalFormatNotes(analysis) {
   notes.push("Technical readiness is an automated screening estimate based on browser-decoded measurements, not a verified source-file clipping or true-peak assessment. Producer listening and final export checks are still required.");
 
   if (analysis.channels === 1) {
-    notes.push("Mono file detected. Check stereo width before final delivery if the track is meant to feel wide.");
+    notes.push("The decoded audio contains one channel. Check the intended channel format and stereo presentation before delivery.");
   }
 
   if (analysis.channels && analysis.channels >= 2) {
-    notes.push("Stereo file detected. Check that the width feels intentional and does not smear the vocal or low end.");
+    notes.push("The decoded audio contains two or more channels. Verify the intended channel layout, stereo presentation and mono compatibility by listening.");
   }
 
-  if (analysis.sampleRate && analysis.sampleRate < 44100) {
-    notes.push("Sample rate is below 44.1 kHz. Consider exporting at 44.1 kHz or 48 kHz for cleaner delivery.");
-  }
+  const sourceRate = analysis.sourceWav?.sampleRate;
 
-  if (analysis.sampleRate && analysis.sampleRate >= 44100) {
-    notes.push("Sample rate is suitable for normal music delivery workflows.");
+  if (Number.isFinite(sourceRate) && sourceRate > 0) {
+    if (sourceRate < 44100) {
+      notes.push("The original WAV sample rate is below 44.1 kHz. Check the intended delivery requirements. Upsampling alone does not restore missing audio detail.");
+    } else {
+      notes.push("The original WAV sample rate is at least 44.1 kHz. Confirm compatibility with the intended delivery requirements.");
+    }
+  } else {
+    notes.push("The original source sample rate has not been verified. The decoded analysis sample rate does not establish the original file format or delivery suitability.");
   }
 
   if (analysis.clippingRisk === "High" || analysis.clippingRisk === "Medium") {
@@ -570,7 +564,9 @@ function getTechnicalFormatNotes(analysis) {
 function getTechnicalReadinessScore(analysis) {
   if (!analysis || analysis.status !== "Ready") return null;
 
-  let score = 75;
+  // Preserve the established 44.1 kHz screening calibration.
+  // Decoder configuration is not evidence of recording quality.
+  let score = 80;
 
   if (analysis.clippingRisk === "High") score -= 30;
   if (analysis.clippingRisk === "Medium") score -= 15;
@@ -580,8 +576,6 @@ function getTechnicalReadinessScore(analysis) {
   if (analysis.dynamics === "Moderate") score += 5;
   if (analysis.dynamics === "Wide") score += 8;
 
-  if (analysis.sampleRate && analysis.sampleRate < 44100) score -= 10;
-  if (analysis.sampleRate && analysis.sampleRate >= 44100) score += 5;
 
   if (analysis.channels === 1) score -= 5;
   if (analysis.channels && analysis.channels >= 2) score += 5;

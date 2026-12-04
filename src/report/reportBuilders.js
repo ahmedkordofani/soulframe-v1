@@ -1,3 +1,5 @@
+import { getReportEvidenceContext } from "./reportEvidenceContext.js";
+
 /**
  * SoulFrame V5.4.7 - Pure report builders.
  * The report output contracts and thresholds are unchanged from V5.4.6.
@@ -458,8 +460,11 @@ export function buildV42ClientToneDrafts(
 
   const comparisonComplete =
     reviewMode === "compare" &&
-    comparisonAnalyses?.draft?.status === "Ready" &&
-    comparisonAnalyses?.revised?.status === "Ready";
+    getReportEvidenceContext({
+      reviewMode,
+      draftAudioAnalysis: comparisonAnalyses?.draft,
+      humanizedAudioAnalysis: comparisonAnalyses?.revised,
+    }).analysisComplete;
 
   const evidenceStatus = !ready
     ? "Technical analysis is pending."
@@ -521,8 +526,14 @@ export function buildV42ClientToneDraftText(projectSession = defaultProjectSessi
 }
 
 export function buildV42BeforeAfterExplanation(draftAnalysis = null, humanizedAnalysis = null) {
-  const draftReady = draftAnalysis?.status === "Ready";
-  const humanizedReady = humanizedAnalysis?.status === "Ready";
+  const evidenceContext = getReportEvidenceContext({
+    reviewMode: "compare",
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  const draftReady = evidenceContext.draftAnalysisReady;
+  const humanizedReady = evidenceContext.revisedAnalysisReady;
 
   const approvalNote =
     "Musical improvement still requires producer confirmation by ear. Producer approval is required before client delivery.";
@@ -678,9 +689,12 @@ export function buildV42SmartReportComposer(projectSession = defaultProjectSessi
   const context = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
   const genreProfile = buildV42GenreRecommendationProfile(context.genreFocus, context.reportPath, activeAnalysis);
   const reportSections = buildV42PathSpecificReportSections(context.reportPath, context.genreFocus, activeAnalysis);
-  const analysisComplete =
-    draftAnalysis?.status === "Ready" &&
-    (reviewMode !== "compare" || humanizedAnalysis?.status === "Ready");
+  const analysisComplete = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  }).analysisComplete;
 
   const toneDrafts = buildV42ClientToneDrafts(
     projectSession,
@@ -753,16 +767,19 @@ export function buildV42SmartReportComposerText(projectSession = defaultProjectS
 export function buildV42ReportQualityGate(projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
   const composedReport = buildV42SmartReportComposer(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
-  const draftReady = draftAnalysis?.status === "Ready";
-  const revisedReady =
-    reviewMode === "compare" &&
-    humanizedAnalysis?.status === "Ready";
+  const evidenceContext = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  const draftReady = evidenceContext.draftAnalysisReady;
+  const revisedReady = evidenceContext.revisedAnalysisReady;
 
   const analysisAvailable = draftReady || revisedReady;
 
-  const analysisComplete =
-    draftReady &&
-    (reviewMode !== "compare" || revisedReady);
+  const analysisComplete = evidenceContext.analysisComplete;
   const context = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
 
   const checks = [

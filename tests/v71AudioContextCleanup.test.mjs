@@ -1,160 +1,154 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
 
-const source = readFileSync(
-  new URL("../src/analysis/audioAnalysis.js", import.meta.url),
-  "utf8"
-);
+import {
+  loadAudioHealthCheck,
+} from "../src/analysis/audioAnalysis.js";
 
-const start = source.indexOf(
-  "async function loadAudioHealthCheck("
-);
-
-const end = source.indexOf(
-  "function getAudioHealthRecommendation(",
-  start
-);
-
-assert.ok(start >= 0 && end > start);
-
-const functionSource = source.slice(start, end);
-
-function createScenario({
+async function runScenario({
   decodeFails = false,
   fetchFails = false,
-  closeFails = false,
+  offlineMissing = false,
+  wrongRate = false,
+  constructionFails = false,
 } = {}) {
-  const statuses = [];
-  let contextsCreated = 0;
-  let contextsClosed = 0;
+  const originalFetch = globalThis.fetch;
+  const hadWindow = Object.hasOwn(globalThis, "window");
+  const originalWindow = globalThis.window;
 
-  class FakeAudioContext {
-    constructor() {
-      contextsCreated += 1;
+  const result = {
+    statuses: [],
+    created: 0,
+    decoded: 0,
+    playbackCreated: 0,
+  };
+
+  class FakeOfflineContext {
+    constructor(channels, length, sampleRate) {
+      result.created += 1;
+
+      assert.deepEqual(
+        [channels, length, sampleRate],
+        [1, 1, 44100]
+      );
+
+      if (constructionFails) {
+        throw new Error("Offline context unavailable");
+      }
     }
 
     async decodeAudioData() {
+      result.decoded += 1;
+
       if (decodeFails) {
         throw new Error("Audio decoding failed");
       }
 
       return {
-        sampleRate: 44100,
+        sampleRate: wrongRate ? 48000 : 44100,
         numberOfChannels: 2,
+        getChannelData: () =>
+          Float32Array.from([0.5, -0.5, 0, 0]),
       };
     }
 
-    async close() {
-      contextsClosed += 1;
+    // Intentionally no close() method.
+    // OfflineAudioContext does not expose close().
+  }
 
-      if (closeFails) {
-        throw new Error("Context close failed");
-      }
+  class ForbiddenPlaybackContext {
+    constructor() {
+      result.playbackCreated += 1;
+      throw new Error("Unexpected real-time context");
     }
   }
 
-  const sandbox = {
-    window: { AudioContext: FakeAudioContext },
+  try {
+    globalThis.window = {
+      AudioContext: ForbiddenPlaybackContext,
+      ...(offlineMissing ? {} : {
+        OfflineAudioContext: FakeOfflineContext,
+      }),
+    };
 
-    fetch: async () => {
-      if (fetchFails) {
-        throw new Error("Audio fetch failed");
-      }
+    globalThis.fetch = async () => {
+      if (fetchFails) throw new Error("Fetch failed");
 
       return {
         arrayBuffer: async () => new ArrayBuffer(16),
       };
-    },
+    };
 
-    parseWavSourceMetadata: () => null,
-    measurePcm16SourcePeak: () => null,
+    await loadAudioHealthCheck(
+      "blob:offline-test",
+      (value) => result.statuses.push(value.status)
+    );
 
-    measureAudioBuffer: () => ({
-      peak: 0.5,
-      rms: 0.1,
-      dynamicRange: 0.2,
-      brightnessScore: 0.3,
-      zeroCrossingRate: 0.1,
-      textureMovement: 0.1,
-    }),
+    assert.equal(result.playbackCreated, 0);
 
-    measureStereoBalance: () => 0,
-    measureStereoCorrelation: () => 1,
+    return result;
+  } finally {
+    globalThis.fetch = originalFetch;
 
-    amplitudeToDb: () => "-6 dB",
-    getClippingRisk: () => "Low",
-    getDynamicsLabel: () => "Wide",
-    getBrightnessLabel: () => "Balanced",
-    getTextureStabilityLabel: () => "Stable",
-  };
-
-  const loadAudioHealthCheck = runInNewContext(
-    `${functionSource}\nloadAudioHealthCheck`,
-    sandbox
-  );
-
-  return {
-    async run() {
-      await loadAudioHealthCheck(
-        "blob:mock-audio",
-        (value) => statuses.push(value.status)
-      );
-    },
-
-    statuses,
-    get created() {
-      return contextsCreated;
-    },
-    get closed() {
-      return contextsClosed;
-    },
-  };
+    if (hadWindow) globalThis.window = originalWindow;
+    else delete globalThis.window;
+  }
 }
 
-test("closes AudioContext after successful analysis", async () => {
-  const scenario = createScenario();
+test("offline analysis completes without requiring close()", async () => {
+  const result = await runScenario();
 
-  await scenario.run();
-
-  assert.equal(scenario.created, 1);
-  assert.equal(scenario.closed, 1);
-  assert.equal(scenario.statuses.at(-1), "Ready");
+  assert.equal(result.created, 1);
+  assert.equal(result.decoded, 1);
+  assert.equal(result.statuses.at(-1), "Ready");
 });
 
-test("closes AudioContext when decoding fails", async () => {
-  const scenario = createScenario({
+test("offline decoding failure remains unavailable", async () => {
+  const result = await runScenario({
     decodeFails: true,
   });
 
-  await scenario.run();
-
-  assert.equal(scenario.created, 1);
-  assert.equal(scenario.closed, 1);
-  assert.equal(scenario.statuses.at(-1), "Unavailable");
+  assert.equal(result.created, 1);
+  assert.equal(result.decoded, 1);
+  assert.equal(result.statuses.at(-1), "Unavailable");
 });
 
-test("does not close a context that was never created", async () => {
-  const scenario = createScenario({
+test("fetch failure does not create a decoding context", async () => {
+  const result = await runScenario({
     fetchFails: true,
   });
 
-  await scenario.run();
-
-  assert.equal(scenario.created, 0);
-  assert.equal(scenario.closed, 0);
-  assert.equal(scenario.statuses.at(-1), "Unavailable");
+  assert.equal(result.created, 0);
+  assert.equal(result.decoded, 0);
+  assert.equal(result.statuses.at(-1), "Unavailable");
 });
 
-test("cleanup failure does not discard successful analysis", async () => {
-  const scenario = createScenario({
-    closeFails: true,
+test("missing offline support never falls back to playback decoding", async () => {
+  const result = await runScenario({
+    offlineMissing: true,
   });
 
-  await scenario.run();
+  assert.equal(result.created, 0);
+  assert.equal(result.decoded, 0);
+  assert.equal(result.statuses.at(-1), "Unavailable");
+});
 
-  assert.equal(scenario.created, 1);
-  assert.equal(scenario.closed, 1);
-  assert.equal(scenario.statuses.at(-1), "Ready");
+test("live analysis rejects a nonstandard decoded sample rate", async () => {
+  const result = await runScenario({
+    wrongRate: true,
+  });
+
+  assert.equal(result.created, 1);
+  assert.equal(result.decoded, 1);
+  assert.equal(result.statuses.at(-1), "Unavailable");
+});
+
+test("offline context construction failure remains unavailable", async () => {
+  const result = await runScenario({
+    constructionFails: true,
+  });
+
+  assert.equal(result.created, 1);
+  assert.equal(result.decoded, 0);
+  assert.equal(result.statuses.at(-1), "Unavailable");
 });

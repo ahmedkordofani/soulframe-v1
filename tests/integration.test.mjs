@@ -41,10 +41,11 @@ const session = {
 async function withDecodedSamples(samples, run, { fail = false } = {}) {
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
-  let didClose = false;
+  let didDecode = false;
   try {
-    class FakeAudioContext {
+    class FakeOfflineAudioContext {
       async decodeAudioData() {
+        didDecode = true;
         if (fail) throw new Error("Unsupported audio encoding");
         return {
           sampleRate: 44100,
@@ -52,11 +53,9 @@ async function withDecodedSamples(samples, run, { fail = false } = {}) {
           getChannelData: () => samples,
         };
       }
-      async close() {
-        didClose = true;
-      }
+
     }
-    globalThis.window = { AudioContext: FakeAudioContext };
+    globalThis.window = { OfflineAudioContext: FakeOfflineAudioContext };
     globalThis.fetch = async () => ({ arrayBuffer: async () => new ArrayBuffer(64) });
     let result = null;
     const statuses = [];
@@ -65,7 +64,7 @@ async function withDecodedSamples(samples, run, { fail = false } = {}) {
       statuses.push(next.status);
     });
     await run(result, statuses);
-    if (!fail) assert.equal(didClose, true, "Successful decode closes the audio context");
+    assert.equal(didDecode, true, "Analysis uses the offline decoder");
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;

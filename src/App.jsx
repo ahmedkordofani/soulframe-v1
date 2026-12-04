@@ -1,3 +1,6 @@
+import { decodeAudioForAnalysis } from "./analysis/analysisAudioDecoder.js";
+import { buildProducerWorkflowGuidance } from "./listening/producerWorkflowGuidance.js";
+import ProducerIntelligencePanel from "./listening/ProducerIntelligencePanel.jsx";
 import { isReportAnalysisComplete, getReportComparisonEvidenceNote, getReportClientSummary } from "./report/reportReadiness.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BackendStatus } from "./api/BackendStatus";
@@ -1446,13 +1449,26 @@ function WaveformPreview({ src, label }) {
     context.clearRect(0, 0, width, height);
     setStatus("Drawing waveform...");
 
+    const waveformController = new AbortController();
+
     async function drawWaveform() {
       try {
-        const response = await fetch(src);
+        if (cancelled) return;
+
+        const response = await fetch(src, {
+          signal: waveformController.signal,
+        });
+
+        if (cancelled) return;
+
         const arrayBuffer = await response.arrayBuffer();
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        const audioContext = new AudioContextClass();
-        const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+
+        if (cancelled) return;
+
+        const audioBuffer = await decodeAudioForAnalysis(arrayBuffer);
+
+        if (cancelled) return;
+
         const channelData = audioBuffer.getChannelData(0);
         const samples = 900;
         const blockSize = Math.max(1, Math.floor(channelData.length / samples));
@@ -1473,14 +1489,17 @@ function WaveformPreview({ src, label }) {
         context.strokeStyle = "#f4f4f5";
         context.stroke();
         setStatus("Waveform ready");
-        audioContext.close();
       } catch {
         if (!cancelled) setStatus("Waveform unavailable for this file");
       }
     }
 
     drawWaveform();
-    return () => { cancelled = true; };
+
+    return () => {
+      cancelled = true;
+      waveformController.abort();
+    };
   }, [src]);
 
   if (!src) return null;
@@ -2794,6 +2813,13 @@ function buildV50ProductDashboardSummary(projectSession = defaultProjectSession,
   const reportContext = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
   const smartReport = buildV42SmartReportComposer(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
+  const evidenceContext = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
   const workflowSteps = [
     {
       label: "Start Project",
@@ -2802,8 +2828,14 @@ function buildV50ProductDashboardSummary(projectSession = defaultProjectSession,
     },
     {
       label: "Analyze Audio",
-      status: activeAnalysis && activeAnalysis.status === "Ready" ? "Ready" : "Waiting",
-      note: activeAnalysis && activeAnalysis.status === "Ready" ? "Audio analysis is available." : "Upload audio or load a demo preset.",
+      status: evidenceContext.analysisComplete ? "Ready" : "Waiting",
+      note: evidenceContext.analysisComplete
+        ? "Required technical audio analysis is complete."
+        : evidenceContext.analysisState === "partial"
+          ? "Comparison incomplete. Complete technical analysis of both recordings."
+          : evidenceContext.reviewMode === "compare"
+            ? "Complete technical analysis of both recordings."
+            : "Upload and analyze the original recording.",
     },
     {
       label: "Review Report",
@@ -3766,7 +3798,9 @@ function V50PublicBetaUxHandoffPanel({ projectSession, reviewMode, draftAnalysis
 function buildV51DashboardShellState(projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
   const dashboard = buildV50CleanDashboardPrioritySummary(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const tabbedShell = buildV50TabbedWorkflowShell(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
-  const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
+  const analysisComplete = isReportAnalysisComplete(
+    reviewMode, draftAnalysis, humanizedAnalysis
+  );
 
   const tabs = [
     {
@@ -3779,7 +3813,7 @@ function buildV51DashboardShellState(projectSession = defaultProjectSession, rev
       id: "analyze",
       label: "Analyze",
       purpose: "Keep project intake, upload, waveform, metadata, and audio health in one workspace.",
-      ready: !!activeAnalysis && activeAnalysis.status === "Ready",
+      ready: analysisComplete,
     },
     {
       id: "report",
@@ -4017,20 +4051,37 @@ function V51DashboardActionCardsPanel({ projectSession, reviewMode, draftAnalysi
 
 function buildV51AnalyzeWorkspaceSummary(projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const draftReady = draftAnalysis && draftAnalysis.status === "Ready";
-  const humanizedReady = humanizedAnalysis && humanizedAnalysis.status === "Ready";
+  const evidenceContext = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  const draftReady = evidenceContext.draftAnalysisReady;
+  const humanizedReady = evidenceContext.revisedAnalysisReady;
   const context = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
   const qualityGate = buildV42ReportQualityGate(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
-  const uploadState = reviewMode === "compare"
-    ? draftReady && humanizedReady
+  const uploadState = evidenceContext.reviewMode === "compare"
+    ? evidenceContext.analysisComplete
       ? "Both versions ready"
-      : draftReady || humanizedReady
+      : evidenceContext.analysisState === "partial"
         ? "Comparison incomplete"
         : "Waiting for both versions"
-    : draftReady
+    : evidenceContext.analysisComplete
       ? "Draft ready"
       : "Waiting for draft";
+
+  const analysisDetail = evidenceContext.analysisComplete
+    ? "Required technical analysis is complete. Producer listening and approval remain separate."
+    : evidenceContext.reviewMode === "compare"
+      ? draftReady
+        ? "Original analysis is available. Complete analysis of the revised recording."
+        : humanizedReady
+          ? "Revised analysis is available. Complete analysis of the original recording."
+          : "Complete technical analysis of both recordings."
+      : "Complete technical analysis of the original recording.";
 
   const analysisCards = [
     {
@@ -4041,7 +4092,7 @@ function buildV51AnalyzeWorkspaceSummary(projectSession = defaultProjectSession,
     {
       label: "Upload State",
       value: uploadState,
-      detail: activeAnalysis && activeAnalysis.status === "Ready" ? "Analysis data is available for the active version." : "Upload audio or load a demo preset to activate analysis.",
+      detail: analysisDetail,
     },
     {
       label: "Report Route",
@@ -4055,9 +4106,15 @@ function buildV51AnalyzeWorkspaceSummary(projectSession = defaultProjectSession,
     },
   ];
 
-  const nextAnalyzeAction = activeAnalysis && activeAnalysis.status === "Ready"
-    ? "Review the analysis cards, then move to the Report tab for the smarter humanization direction."
-    : "Use Project Intake and Upload Setup below to load a track or demo preset.";
+  const nextAnalyzeAction = evidenceContext.analysisComplete
+    ? "Review the technical findings, then continue to the Report tab. Producer listening and approval are still required."
+    : evidenceContext.reviewMode === "compare"
+      ? draftReady
+        ? "Complete technical analysis of the revised recording before treating the comparison as complete."
+        : humanizedReady
+          ? "Complete technical analysis of the original recording before treating the comparison as complete."
+          : "Upload and analyze both recordings to complete the technical comparison."
+      : "Upload and analyze the original recording to complete the technical review.";
 
   return {
     version: "v5.1",
@@ -4259,6 +4316,10 @@ function buildV51OutputWorkspaceSummary(projectSession = defaultProjectSession, 
   const manifest = buildV42ReportExportManifest(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const control = buildV42ReportControlCenter(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
+  const analysisComplete = isReportAnalysisComplete(
+    reviewMode, draftAnalysis, humanizedAnalysis
+  );
+
   const outputCards = [
     {
       label: "Recommended",
@@ -4267,13 +4328,17 @@ function buildV51OutputWorkspaceSummary(projectSession = defaultProjectSession, 
     },
     {
       label: "Producer Brief",
-      value: outputPack.producerBrief.length > 120 ? "Ready" : "Review",
-      detail: "Internal direction for the next humanization pass.",
+      value: analysisComplete && outputPack.producerBrief.length > 120 ? "Ready" : "Review",
+      detail: analysisComplete
+        ? "Internal draft for producer review, not delivery approval."
+        : "Preliminary internal draft. Required technical analysis is incomplete.",
     },
     {
       label: "Client Update",
-      value: outputPack.clientUpdate.length > 100 ? "Ready" : "Review",
-      detail: "Client-safe message for explaining the revision direction.",
+      value: analysisComplete && outputPack.clientUpdate.length > 100 ? "Ready" : "Review",
+      detail: analysisComplete
+        ? "Client-facing draft requiring producer review and approval."
+        : "Preliminary client update. Required technical analysis is incomplete.",
     },
     {
       label: "Export Pack",
@@ -6367,8 +6432,11 @@ function SectionReviewNotesPanel({ draftAnalysis, humanizedAnalysis, reviewMode 
   );
 }
 
-function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewMode, projectSession, producerObservations, producerRevisionProgress, onProducerRevisionProgressChange }) {
-  const [noteTone, setNoteTone] = useState("producer");
+function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewMode, projectSession, producerObservations, producerRevisionProgress, onProducerRevisionProgressChange, reportTone = "client", producerNextAction = null }) {
+  const [preferredNoteTone, setNoteTone] = useState("producer");
+  const noteTone = reportTone === "producer"
+    ? preferredNoteTone
+    : "client";
   const [copyActionStatus, setCopyActionStatus] = useState("Copy Client Plan");
   const [downloadActionStatus, setDownloadActionStatus] = useState("Download Client Plan");
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
@@ -6404,7 +6472,7 @@ function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewM
             </p>
           </div>
           <div className="flex rounded-2xl border border-zinc-800 bg-black p-1">
-            {["producer", "client"].map((tone) => (
+            {(reportTone === "producer" ? ["producer", "client"] : ["client"]).map((tone) => (
               <button
                 key={tone}
                 type="button"
@@ -6437,7 +6505,7 @@ function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewM
           ))}
         </div>
 
-        {noteTone === "producer" ? <ProducerRevisionTasksSection observations={producerObservations} progress={producerRevisionProgress} onProgressChange={onProducerRevisionProgressChange} mode="actions" /> : null}
+        {noteTone === "producer" ? <ProducerRevisionTasksSection observations={producerObservations} progress={producerRevisionProgress} onProgressChange={onProducerRevisionProgressChange} nextAction={producerNextAction} mode="actions" /> : null}
 </CardContent>
     </Card>
   );
@@ -6471,6 +6539,24 @@ function HumanizationDeltaPanel({ draftAnalysis, humanizedAnalysis, reviewMode }
   );
 }
 
+function getSessionSummaryExportStatus(reviewMode, draftAnalysis, humanizedAnalysis) {
+  const context = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  if (context.analysisComplete) {
+    return "Technical analysis complete; producer approval required";
+  }
+
+  if (context.analysisState === "partial") {
+    return "Comparison incomplete";
+  }
+
+  return "Awaiting technical analysis";
+}
+
 function buildSessionSummaryText(projectSession, draftAnalysis, humanizedAnalysis, reviewMode, selectedPreset) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
   const readinessScore = getTechnicalReadinessScore(activeAnalysis);
@@ -6478,7 +6564,9 @@ function buildSessionSummaryText(projectSession, draftAnalysis, humanizedAnalysi
   const priorityLabel = getHumanizationPriorityLabel(priorityScore);
   const actionPlan = buildHumanizationActionPlan(activeAnalysis);
   const mainFocus = actionPlan.map((item) => item.action).slice(0, 3).join(", ");
-  const exportStatus = activeAnalysis && activeAnalysis.status === "Ready" ? "Ready for report/export" : "Waiting for audio";
+  const exportStatus = getSessionSummaryExportStatus(
+    reviewMode, draftAnalysis, humanizedAnalysis
+  );
   const newline = String.fromCharCode(10);
 
   return [
@@ -6503,7 +6591,9 @@ function SessionSummaryCard({ projectSession, draftAnalysis, humanizedAnalysis, 
   const priorityLabel = getHumanizationPriorityLabel(priorityScore);
   const actionPlan = buildHumanizationActionPlan(activeAnalysis);
   const mainFocus = actionPlan.map((item) => item.action).slice(0, 3).join(", ");
-  const exportStatus = activeAnalysis && activeAnalysis.status === "Ready" ? "Ready for report/export" : "Waiting for audio";
+  const exportStatus = getSessionSummaryExportStatus(
+    reviewMode, draftAnalysis, humanizedAnalysis
+  );
 
   async function handleCopySummary() {
     try {
@@ -6559,7 +6649,7 @@ function SessionSummaryCard({ projectSession, draftAnalysis, humanizedAnalysis, 
   );
 }
 
-function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humanizedAnalysis, draftAudioMetadata, humanizedAudioMetadata, reviewMode, producerObservations, producerRevisionProgress, onProducerRevisionProgressChange }) {
+function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humanizedAnalysis, draftAudioMetadata, humanizedAudioMetadata, reviewMode, producerObservations, producerRevisionProgress, onProducerRevisionProgressChange, reportTone = "client", producerNextAction = null }) {
   const [copyStatus, setCopyStatus] = useState("Copy Revision Checklist");
   const [downloadStatus, setDownloadStatus] = useState("Download Revision Checklist");
   const evidenceContext = getReportEvidenceContext({
@@ -6622,7 +6712,7 @@ function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humaniz
           ))}
         </div>
 
-        <ProducerRevisionTasksSection observations={producerObservations} progress={producerRevisionProgress} onProgressChange={onProducerRevisionProgressChange} mode="checklist" />
+        {reportTone === "producer" ? <ProducerRevisionTasksSection observations={producerObservations} progress={producerRevisionProgress} onProgressChange={onProducerRevisionProgressChange} nextAction={producerNextAction} mode="checklist" /> : null}
 </CardContent>
     </Card>
   );
@@ -6882,6 +6972,22 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
   const [clientSummaryStatus, setClientSummaryStatus] = useState("Copy Client-Safe Summary");
   const [reportTone, setReportTone] = useState("producer");
 
+  const producerNextAction = reportTone === "producer"
+    ? (buildProducerWorkflowGuidance({
+        projectSession,
+        reviewMode,
+        observations: producerObservations,
+        progress: producerRevisionProgress,
+        verifications: producerBeforeAfterVerifications,
+        originalMetadata: draftAudioMetadata,
+        revisedMetadata: humanizedAudioMetadata,
+        originalUrl: originalAudioUrl,
+        revisedUrl: revisedAudioUrl,
+        draftAudioAnalysis,
+        humanizedAudioAnalysis,
+      }).recommendations[0] ?? null)
+    : null;
+
 
 
   async function handleCopyFullReport() {
@@ -7023,8 +7129,24 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       <BeforeAfterComparisonSummary draftMetadata={draftAudioMetadata} humanizedMetadata={humanizedAudioMetadata} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <ArtifactCluePanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <ListeningFocusPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} />
-      {reviewMode === "compare" ? (
+      {reportTone === "producer" ? (
+        <ProducerIntelligencePanel
+          projectSession={projectSession}
+          reviewMode={reviewMode}
+          observations={producerObservations}
+          progress={producerRevisionProgress}
+          verifications={producerBeforeAfterVerifications}
+          originalMetadata={draftAudioMetadata}
+          revisedMetadata={humanizedAudioMetadata}
+          originalUrl={originalAudioUrl}
+          revisedUrl={revisedAudioUrl}
+          draftAudioAnalysis={draftAudioAnalysis}
+          humanizedAudioAnalysis={humanizedAudioAnalysis}
+        />
+      ) : null}
+
+      {reportTone === "producer" ? <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} /> : null}
+      {reportTone === "producer" && reviewMode === "compare" ? (
         <ProducerBeforeAfterVerificationPanel
           reviewMode={reviewMode}
           observations={producerObservations}
@@ -7038,10 +7160,10 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       ) : null}
       <HumanizationPriorityPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <SectionReviewNotesPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      <HumanizationActionPlanPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} producerObservations={producerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={onProducerRevisionProgressChange} />
+      <HumanizationActionPlanPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} producerObservations={producerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={onProducerRevisionProgressChange} reportTone={reportTone} producerNextAction={producerNextAction} />
       <HumanizationDeltaPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <SessionSummaryCard projectSession={projectSession} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} selectedPreset={selectedPreset} />
-      <RevisionChecklistPanel projectSession={projectSession} report={report} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} reviewMode={reviewMode} producerObservations={producerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={onProducerRevisionProgressChange} />
+      <RevisionChecklistPanel projectSession={projectSession} report={report} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} reviewMode={reviewMode} producerObservations={producerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={onProducerRevisionProgressChange} reportTone={reportTone} producerNextAction={producerNextAction} />
       <DeliveryChecklist draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} />
 
       {includeDemoContent ? (

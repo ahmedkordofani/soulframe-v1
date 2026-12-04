@@ -10,6 +10,7 @@ export default function ProducerRevisionTasksSection({
   mode = "actions",
   progress = [],
   onProgressChange,
+  nextAction = null,
 }) {
   const tasks = buildProducerRevisionTasks(observations);
 
@@ -39,6 +40,20 @@ export default function ProducerRevisionTasksSection({
         Private producer workspace guidance. Not automatically
         included in client-facing reports or exports.
       </p>
+
+      {nextAction ? (
+        <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-950 p-4">
+          <p className="text-xs font-medium text-zinc-400">
+            Recommended next action - private guidance
+          </p>
+          <p className="mt-2 text-sm font-semibold text-zinc-100">
+            {nextAction.title}
+          </p>
+          <p className="mt-1 text-sm leading-relaxed text-zinc-400">
+            {nextAction.detail}
+          </p>
+        </div>
+      ) : null}
 
       <ol className="mt-5 space-y-3">
         {tasks.map((task) => (

@@ -21,8 +21,8 @@ function makeSourceWav() {
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true);
   view.setUint16(22, 2, true);
-  view.setUint32(24, 44100, true);
-  view.setUint32(28, 176400, true);
+  view.setUint32(24, 48000, true);
+  view.setUint32(28, 192000, true);
   view.setUint16(32, 4, true);
   view.setUint16(34, 16, true);
   tag(36, "data");
@@ -47,13 +47,13 @@ async function analyse(sourceBuffer) {
     });
 
     globalThis.window = {
-      AudioContext: class {
+      OfflineAudioContext: class {
         async decodeAudioData() {
           const left = Float32Array.from([1.25, -1.25, 0, 0]);
           const right = Float32Array.from([0.25, -0.25, 0, 0]);
 
           return {
-            sampleRate: 48000,
+            sampleRate: 44100,
             numberOfChannels: 2,
             getChannelData(index) {
               return index === 0 ? left : right;
@@ -61,9 +61,7 @@ async function analyse(sourceBuffer) {
           };
         }
 
-        close() {
-          return Promise.resolve();
-        }
+
       },
     };
 
@@ -88,8 +86,8 @@ test("original PCM16 peak remains separate from decoded peak", async () => {
 
   assert.equal(result.status, "Ready");
 
-  assert.equal(result.sourceWav.sampleRate, 44100);
-  assert.equal(result.sampleRate, 48000);
+  assert.equal(result.sourceWav.sampleRate, 48000);
+  assert.equal(result.sampleRate, 44100);
 
   assert.equal(result.sourcePcm16Peak.peak, 0.5);
   assert.equal(result.sourcePcm16Peak.frames, 2);
@@ -109,6 +107,6 @@ test("unsupported source does not interrupt decoded analysis", async () => {
   assert.equal(result.sourceWav, null);
   assert.equal(result.sourcePcm16Peak, null);
 
-  assert.equal(result.sampleRate, 48000);
+  assert.equal(result.sampleRate, 44100);
   assert.equal(result.peak, 1.25);
 });
