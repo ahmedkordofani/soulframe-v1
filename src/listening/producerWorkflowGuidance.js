@@ -28,6 +28,7 @@ export function buildProducerWorkflowGuidance({
     audience: "producer",
     applicable: !context.includeDemoContent,
     analysisState: context.analysisState,
+    recordingIntegrityBlocked: context.recordingIntegrityBlocked,
     summary: null,
     recommendations: [],
     producerApprovalRequired: true,
@@ -46,6 +47,32 @@ export function buildProducerWorkflowGuidance({
   const add = (id, title, detail) => {
     result.recommendations.push({ id, title, detail });
   };
+
+  if (context.recordingIntegrityBlocked) {
+    if (context.draftRecordingSilent) {
+      add(
+        "check-original-integrity",
+        "Check the original recording",
+        "The decoded original recording is silent. Verify the source file and export settings before continuing."
+      );
+    }
+
+    if (context.revisedRecordingSilent) {
+      add(
+        "check-revised-integrity",
+        "Check the revised recording",
+        "The decoded revised recording is silent. Verify the source file and export settings before continuing."
+      );
+    }
+
+    add(
+      "producer-approval",
+      "Producer approval required",
+      "Resolve the recording integrity issue before musical assessment and delivery preparation."
+    );
+
+    return result;
+  }
 
   if (!context.draftAnalysisReady) {
     add("analyze-original", "Analyze the original recording",

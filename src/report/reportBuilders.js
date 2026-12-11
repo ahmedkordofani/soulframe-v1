@@ -51,6 +51,14 @@ export function detectV42ReportPath(projectSession = {}, reviewMode = "draft") {
 }
 
 export function buildV42SuggestedEditOrder(analysis) {
+  if (analysis?.status === "Silent recording") {
+    return [
+      "The decoded recording is silent. Check the source file and export settings.",
+      "Reconnect valid audio and repeat the technical review.",
+      "Withhold musical assessment and delivery preparation until recording integrity is resolved.",
+    ];
+  }
+
   if (!analysis || analysis.status !== "Ready") {
     return [
       "Upload and analyze the required recording before interpreting technical indicators.",
@@ -86,6 +94,13 @@ export function buildV42SuggestedEditOrder(analysis) {
 export function estimateV42RevisionDifficulty(analysis) {
   const limitation =
     "Actual revision difficulty, effort and delivery readiness require producer assessment.";
+
+  if (analysis?.status === "Silent recording") {
+    return {
+      label: "Recording integrity issue",
+      note: `The decoded recording is silent. Check the source file before assessing revision difficulty. ${limitation}`,
+    };
+  }
 
   if (!analysis || analysis.status !== "Ready") {
     return {
@@ -456,6 +471,43 @@ export function buildV42ClientToneDrafts(
     analysis
   );
 
+  const integrity = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: reviewMode === "compare"
+      ? comparisonAnalyses?.draft
+      : analysis,
+    humanizedAudioAnalysis: comparisonAnalyses?.revised,
+  });
+
+  if (
+    integrity.recordingIntegrityBlocked ||
+    analysis?.status === "Silent recording"
+  ) {
+    const note = integrity.recordingIntegrityNote ||
+      "The supplied decoded recording is silent. Check the source file and export settings before continuing.";
+
+    const draft = `${note} Musical assessment and delivery preparation are withheld. Producer listening review and approval are required before sharing.`;
+
+    return [
+      {
+        tone: "Professional",
+        bestFor: "Formal recording integrity updates.",
+        draft,
+      },
+      {
+        tone: "Encouraging",
+        bestFor: "Constructive recording integrity updates.",
+        draft,
+      },
+      {
+        tone: "Direct",
+        bestFor: "Concise recording integrity updates.",
+        draft,
+      },
+    ];
+  }
+
   const ready = analysis?.status === "Ready";
 
   const comparisonComplete =
@@ -537,6 +589,24 @@ export function buildV42BeforeAfterExplanation(draftAnalysis = null, humanizedAn
 
   const approvalNote =
     "Musical improvement still requires producer confirmation by ear. Producer approval is required before client delivery.";
+
+  if (evidenceContext.recordingIntegrityBlocked) {
+    const note = evidenceContext.recordingIntegrityNote;
+
+    return {
+      mode: "Recording integrity review",
+      headline: "Before / After comparison withheld.",
+      improvementLabel: "Comparison withheld",
+      priorityChange: "Not assessed",
+      mainExplanation: note,
+      producerFocus: [
+        note,
+        "Reconnect valid recordings and repeat the technical review.",
+        "Obtain producer listening review and approval before client delivery.",
+      ],
+      clientSafeLine: `${note} Comparison is withheld. ${approvalNote}`,
+    };
+  }
 
   if (!draftReady && !humanizedReady) {
     return {
@@ -687,6 +757,50 @@ export function buildV42BeforeAfterExplanationText(draftAnalysis = null, humaniz
 export function buildV42SmartReportComposer(projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
   const context = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
+  const integrity = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  if (integrity.recordingIntegrityBlocked) {
+    const note = integrity.recordingIntegrityNote;
+    const approval = "Producer listening review and approval are required before client delivery.";
+
+    return {
+      version: "v4.2",
+      feature: "Smart Report Composer",
+      reportTitle: `${context.reportPath} — ${context.genreFocus}`,
+      reportPath: context.reportPath,
+      genreFocus: context.genreFocus,
+      confidenceLine: "Overall humanization review priority is not assessed.",
+      executiveSummary: `${note} Musical assessment and delivery preparation are withheld.`,
+      producerPlan: [
+        note,
+        "Reconnect valid recordings and repeat the required technical review.",
+        approval,
+      ],
+      reportSections: [
+        {
+          title: "Recording Integrity",
+          purpose: "Resolve the silent recording before musical assessment.",
+          reportFocus: note,
+        },
+      ],
+      clientReadySummary: `${note} Musical assessment and delivery preparation are withheld. ${approval}`,
+      beforeAfterLine: reviewMode === "compare"
+        ? `Comparison withheld. ${note}`
+        : "Before/after comparison is not required for draft review.",
+      exportReadiness: [
+        "Recording integrity issue",
+        "Technical review must be repeated after restoring valid audio",
+        "Delivery preparation withheld",
+        approval,
+      ],
+    };
+  }
+
   const genreProfile = buildV42GenreRecommendationProfile(context.genreFocus, context.reportPath, activeAnalysis);
   const reportSections = buildV42PathSpecificReportSections(context.reportPath, context.genreFocus, activeAnalysis);
   const analysisComplete = getReportEvidenceContext({
@@ -786,7 +900,9 @@ export function buildV42ReportQualityGate(projectSession = defaultProjectSession
     {
       label: "Analysis available",
       passed: analysisAvailable,
-      guidance: "Complete technical analysis of the required recordings. Demo content is not production evidence.",
+      guidance: evidenceContext.recordingIntegrityBlocked
+        ? evidenceContext.recordingIntegrityNote
+        : "Complete technical analysis of the required recordings. Demo content is not production evidence.",
     },
     {
       label: "Report path selected",
@@ -811,7 +927,9 @@ export function buildV42ReportQualityGate(projectSession = defaultProjectSession
     {
       label: "Before/after analysis complete or not required",
       passed: reviewMode !== "compare" || analysisComplete,
-      guidance: "For comparison reports, complete technical analysis of both recordings before interpreting changes.",
+      guidance: evidenceContext.recordingIntegrityBlocked
+        ? evidenceContext.recordingIntegrityNote
+        : "For comparison reports, complete technical analysis of both recordings before interpreting changes.",
     },
   ];
 
@@ -822,7 +940,10 @@ export function buildV42ReportQualityGate(projectSession = defaultProjectSession
   let recommendation =
     "Complete the missing report preparation steps.";
 
-  if (!analysisAvailable) {
+  if (evidenceContext.recordingIntegrityBlocked) {
+    label = "Recording integrity issue";
+    recommendation = `${evidenceContext.recordingIntegrityNote} Musical assessment and delivery preparation are withheld.`;
+  } else if (!analysisAvailable) {
     label = "Awaiting analysis";
     recommendation =
       "Complete technical analysis before drawing conclusions about the recording.";
@@ -854,6 +975,8 @@ export function buildV42ReportQualityGate(projectSession = defaultProjectSession
     scoreType: "report-preparation",
     analysisAvailable,
     analysisComplete,
+    recordingIntegrityBlocked: evidenceContext.recordingIntegrityBlocked,
+    recordingIntegrityNote: evidenceContext.recordingIntegrityNote,
     producerApprovalRequired: true,
     label,
     recommendation,
@@ -909,7 +1032,10 @@ export function buildV42ReportOutputPack(projectSession = defaultProjectSession,
 
   const revisionChecklist = [
     "Revision Checklist",
-    ...context.suggestedEditOrder.map((item, index) => `${index + 1}. ${item}`),
+    ...(qualityGate.recordingIntegrityBlocked
+      ? composedReport.producerPlan
+      : context.suggestedEditOrder
+    ).map((item, index) => `${index + 1}. ${item}`),
     "",
     "Before/After note:",
     composedReport.beforeAfterLine,
@@ -1003,7 +1129,10 @@ export function buildV42FinalReportHandoff(projectSession = defaultProjectSessio
   let handoffStatus = "Needs producer review";
   let finalRecommendation = "Review the output pack carefully before using it in a client message.";
 
-  if (!qualityGate.analysisAvailable) {
+  if (qualityGate.recordingIntegrityBlocked) {
+    handoffStatus = "Recording integrity issue";
+    finalRecommendation = `${qualityGate.recordingIntegrityNote} Delivery preparation is withheld.`;
+  } else if (!qualityGate.analysisAvailable) {
     handoffStatus = "Awaiting analysis";
     finalRecommendation = "Complete technical analysis of the required recordings.";
   } else if (!qualityGate.analysisComplete) {
@@ -1120,7 +1249,9 @@ export function buildV42ReportExportManifest(projectSession = defaultProjectSess
     analysisComplete: qualityGate.analysisComplete,
     readinessType: "draft-preparation",
     producerApprovalRequired: true,
-    exportRecommendation: !qualityGate.analysisComplete
+    exportRecommendation: qualityGate.recordingIntegrityBlocked
+      ? `${qualityGate.recordingIntegrityNote} Delivery preparation is withheld. Producer approval remains required.`
+      : !qualityGate.analysisComplete
       ? "Technical analysis is incomplete. Available exports are working drafts, not completed assessments."
       : readyCount === manifestItems.length
         ? "All report output drafts satisfy the preparation checks. Producer listening and approval are required before client delivery."
@@ -1164,7 +1295,9 @@ export function buildV42ReportControlCenter(projectSession = defaultProjectSessi
   const outputPack = buildV42ReportOutputPack(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
   let nextMove = "Complete technical analysis of the required recordings.";
-  if (qualityGate.analysisAvailable && !qualityGate.analysisComplete) {
+  if (qualityGate.recordingIntegrityBlocked) {
+    nextMove = `${qualityGate.recordingIntegrityNote} Repeat the technical review before musical revision planning.`;
+  } else if (qualityGate.analysisAvailable && !qualityGate.analysisComplete) {
     nextMove = "Complete both technical analyses before interpreting comparison findings.";
   } else if (qualityGate.analysisComplete && qualityGate.score >= 85 && handoff.handoffScore >= 80) {
     nextMove = "Verify technical findings through producer listening, review the report draft and approve its wording.";
@@ -1209,6 +1342,9 @@ export function buildV42ReportControlCenter(projectSession = defaultProjectSessi
   ];
 
   const warnings = [
+    ...(qualityGate.recordingIntegrityBlocked
+      ? [qualityGate.recordingIntegrityNote]
+      : []),
     ...(qualityGate.missingItems || []),
     ...(manifest.manifestItems || []).filter((item) => !item.ready).map((item) => `${item.fileLabel} still needs review before export.`),
   ].slice(0, 4);

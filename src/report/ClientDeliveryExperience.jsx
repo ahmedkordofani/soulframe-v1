@@ -82,8 +82,8 @@ export function V53ClientDeliveryExperience({ delivery, deliveryText, setActiveT
           </article>
 
           <aside className="rounded-3xl border border-zinc-800 bg-black p-6">
-            <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Readiness</p>
-            <p className="mt-4 text-4xl font-semibold text-zinc-100">{delivery.readinessScore}/100</p>
+            <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">{delivery.readinessHeading}</p>
+            <p className="mt-4 text-4xl font-semibold text-zinc-100">{delivery.readinessDisplay}</p>
             <p className="mt-2 text-sm font-semibold text-zinc-300">{delivery.readinessLabel}</p>
             <p className="mt-3 text-xs leading-6 text-zinc-500">{delivery.readinessNote}</p>
           </aside>
@@ -101,7 +101,7 @@ export function V53ClientDeliveryExperience({ delivery, deliveryText, setActiveT
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <article className="rounded-3xl border border-zinc-800 bg-black p-6">
-            <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Final Human Check</p>
+            <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">{delivery.humanCheckHeading}</p>
             <div className="mt-4 space-y-3">
               {delivery.humanChecks.map((item, index) => (
                 <div key={item} className="flex gap-4 rounded-2xl border border-zinc-800 bg-zinc-950 p-4">

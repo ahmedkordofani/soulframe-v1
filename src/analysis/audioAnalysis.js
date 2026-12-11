@@ -124,6 +124,17 @@ function getTextureStabilityLabel(textureMovement) {
   return "Stable";
 }
 
+function getDecodedSignalStatus(peak) {
+  return peak === 0 ? "Silent recording" : "Ready";
+}
+
+function isSilentRecording(analysis) {
+  return analysis?.status === "Silent recording";
+}
+
+const SILENT_RECORDING_NOTE =
+  "The decoded recording contains no non-zero audio samples. Musical assessment and delivery preparation are withheld. Check the source file and export settings before continuing.";
+
 async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
   try {
     if (signal?.aborted) return;
@@ -144,7 +155,7 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
 
     if (signal?.aborted) return;
     setAnalysis({
-      status: "Ready",
+      status: getDecodedSignalStatus(peak),
       sampleRate: audioBuffer.sampleRate,
       sourceWav,
       sourcePcm16Peak,
@@ -156,13 +167,13 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
       rms,
       averageEnergyDb: amplitudeToDb(rms),
       clippingRisk: getClippingRisk(peak),
-      dynamics: getDynamicsLabel(dynamicRange),
+      dynamics: peak === 0 ? "Not applicable" : getDynamicsLabel(dynamicRange),
       dynamicRange,
       brightnessScore,
-      brightness: getBrightnessLabel(brightnessScore),
+      brightness: peak === 0 ? "Not applicable" : getBrightnessLabel(brightnessScore),
       zeroCrossingRate,
       textureMovement,
-      textureStability: getTextureStabilityLabel(textureMovement),
+      textureStability: peak === 0 ? "Not applicable" : getTextureStabilityLabel(textureMovement),
     });
   } catch {
     if (!signal?.aborted) {
@@ -171,7 +182,47 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
   }
 }
 
+// Advisory screening threshold, not a delivery standard.
+const LOW_SIGNAL_PEAK_THRESHOLD = 0.001;
+
+function getSignalIntegrityReviewClues(analysis) {
+  if (analysis?.status !== "Ready") return [];
+
+  const clues = [];
+
+  if (analysis.stereoBalance?.status === "one-channel-silent") {
+    const balance = analysis.stereoBalance;
+
+    const channel = balance.leftRms === 0
+      ? "Left channel"
+      : balance.rightRms === 0
+        ? "Right channel"
+        : "One stereo channel";
+
+    clues.push({
+      title: "Silent stereo channel review",
+      level: "Technical",
+      note: `${channel} is silent. Verify the intended channel configuration, routing and export settings. This may be intentional and does not establish a musical defect.`,
+    });
+  }
+
+  if (
+    Number.isFinite(analysis.peak) &&
+    analysis.peak > 0 &&
+    analysis.peak <= LOW_SIGNAL_PEAK_THRESHOLD
+  ) {
+    clues.push({
+      title: "Very low signal level",
+      level: "Technical",
+      note: "The decoded recording contains a non-zero signal with a sample peak at or below -60 dBFS. Verify audibility, gain staging and export settings. This advisory threshold is not a delivery standard or evidence of musical quality.",
+    });
+  }
+
+  return clues;
+}
+
 function getAudioHealthRecommendation(analysis) {
+  if (isSilentRecording(analysis)) return SILENT_RECORDING_NOTE;
   if (!analysis || analysis.status !== "Ready") return "Upload an audio file to generate real audio health notes.";
   if (
     analysis.clippingRisk === "High" &&
@@ -191,41 +242,48 @@ function getAudioHealthRecommendation(analysis) {
   }
   if (analysis.clippingRisk === "High") return "The file is very close to clipping. Leave more headroom before the next humanization or mastering pass.";
   if (analysis.clippingRisk === "Medium") return "The file has limited headroom. Check loud sections before exporting the client version.";
-  if (analysis.brightness === "Bright / Potentially Harsh") return "The file has a bright texture profile. Check for harsh AI shimmer, metallic vocal edges, or brittle top-end.";
-  if (analysis.textureStability === "Unstable / Busy") return "The texture movement is busy. Check whether the track feels emotionally intentional or overly generated.";
-  if (analysis.dynamics === "Compressed") return "The file may be dynamically tight. Check whether the track still breathes emotionally.";
-  if (analysis.dynamics === "Wide") return "The file has strong dynamic movement. Preserve this while cleaning AI artifacts.";
-  return "The file looks technically stable. Focus the next pass on realism, emotion, and arrangement polish.";
+
+  const integrityClues = getSignalIntegrityReviewClues(analysis);
+
+  if (integrityClues.length) {
+    return integrityClues.map((clue) => clue.note).join(" ");
+  }
+  if (analysis.brightness === "Bright / Potentially Harsh") return "The sample-transition brightness proxy is elevated. Listen for excessive high-frequency detail or sibilance. This indicator does not establish harshness or AI origin.";
+  if (analysis.textureStability === "Unstable / Busy") return "The texture proxy is elevated. Sustained tones and amplitude variations can contribute to this result. Confirm any distracting movement by listening.";
+  if (analysis.dynamics === "Compressed") return "The non-silent block RMS spread is relatively small. Listen to the intended dynamic contrast before deciding whether any changes are appropriate.";
+  if (analysis.dynamics === "Wide") return "The non-silent block RMS spread is relatively large. Assess whether the dynamic contrast suits the intended musical presentation.";
+  return "The current screening indicators show fewer review flags. This does not establish musical quality or delivery readiness. Continue with producer listening and final technical checks.";
 }
 
 function buildArtifactClues(analysis) {
+  if (isSilentRecording(analysis)) return [{ title: "Silent recording", level: "Technical", note: SILENT_RECORDING_NOTE }];
   if (!analysis || analysis.status !== "Ready") {
     return [{ title: "Waiting for audio", level: "Waiting", note: "Upload audio to generate early artifact clues." }];
   }
 
-  const clues = [];
+  const clues = getSignalIntegrityReviewClues(analysis);
 
   if (analysis.brightness === "Bright / Potentially Harsh") {
     clues.push({
-      title: "Possible harsh AI shimmer",
+      title: "High-frequency detail review",
       level: "Review",
-      note: "The brightness profile suggests the top-end may need checking for metallic vocal edges, brittle cymbals, or synthetic gloss.",
+      note: "The sample-transition brightness proxy is elevated. Check tonal balance by listening; the indicator is not a direct spectral or harshness measurement.",
     });
   }
 
   if (analysis.textureStability === "Unstable / Busy") {
     clues.push({
-      title: "Possible generated texture movement",
+      title: "Texture proxy review",
       level: "Review",
-      note: "The texture movement is busy, so check whether the track feels emotionally intentional or artificially restless.",
+      note: "The texture proxy responds to sample sign transitions and block RMS variation. Even a sustained tone can produce a high score. Confirm any distracting movement by listening.",
     });
   }
 
   if (analysis.dynamics === "Compressed") {
     clues.push({
-      title: "Possible flat emotional movement",
+      title: "Block-level contrast review",
       level: "Review",
-      note: "The dynamics look tight. Listen for sections that feel loud but emotionally static.",
+      note: "The measured non-silent block RMS spread is relatively small. This does not establish compression or emotional flatness. Assess contrast in musical context.",
     });
   }
 
@@ -233,15 +291,15 @@ function buildArtifactClues(analysis) {
     clues.push({
       title: "Headroom may affect perception",
       level: "Technical",
-      note: "Limited headroom can make AI harshness feel worse. Check gain staging before deeper humanization work.",
+      note: "Limited decoded sample headroom warrants a technical check. Verify source integrity, audible distortion and export headroom before deciding on revisions.",
     });
   }
 
   if (!clues.length) {
     clues.push({
-      title: "No obvious technical artifact clue",
+      title: "No flagged screening indicator",
       level: "Stable",
-      note: "The basic proxy scan looks stable. Focus the next listen on performance, arrangement, and emotional delivery.",
+      note: "No configured clue threshold was triggered. This does not establish an absence of artifacts or musical problems. Continue with producer listening.",
     });
   }
 
@@ -249,6 +307,7 @@ function buildArtifactClues(analysis) {
 }
 
 function buildListeningFocusItems(analysis) {
+  if (isSilentRecording(analysis)) return [SILENT_RECORDING_NOTE];
   if (!analysis || analysis.status !== "Ready") {
     return ["Upload audio to unlock a producer listening focus." ];
   }
@@ -256,11 +315,11 @@ function buildListeningFocusItems(analysis) {
   const focusItems = [];
 
   if (analysis.brightness === "Bright / Potentially Harsh") {
-    focusItems.push("Listen closely to vocal sibilance, cymbal splash, and bright synth layers for metallic AI edges.");
+    focusItems.push("Listen closely to vocal sibilance, cymbal splash and bright synth layers for excessive high-frequency detail.");
   }
 
   if (analysis.textureStability === "Unstable / Busy") {
-    focusItems.push("Check whether the texture movement supports the song emotionally or feels randomly generated.");
+    focusItems.push("Check whether any audible texture movement supports the arrangement. The texture proxy does not establish AI origin or musical instability.");
   }
 
   if (analysis.dynamics === "Compressed") {
@@ -305,6 +364,7 @@ function getHumanizationPriorityLabel(score) {
 }
 
 function getHumanizationPriorityNote(analysis) {
+  if (isSilentRecording(analysis)) return SILENT_RECORDING_NOTE;
   const score = getHumanizationPriorityScore(analysis);
   const label = getHumanizationPriorityLabel(score);
 
@@ -324,6 +384,7 @@ function getHumanizationPriorityNote(analysis) {
 }
 
 function buildSectionReviewNotes(analysis) {
+  if (isSilentRecording(analysis)) return [{ section: "Recording integrity", note: SILENT_RECORDING_NOTE }];
   if (!analysis || analysis.status !== "Ready") {
     return [
       { section: "Intro", note: "Upload audio to generate section-by-section review notes." },
@@ -374,6 +435,7 @@ function buildSectionReviewNotes(analysis) {
 }
 
 function buildHumanizationActionPlan(analysis) {
+  if (isSilentRecording(analysis)) return [{ priority: "Review", action: "Check the source recording", detail: SILENT_RECORDING_NOTE }];
   if (!analysis || analysis.status !== "Ready") {
     return [{ priority: "Waiting", action: "Upload audio", detail: "Upload an audio file to generate a humanization action plan." }];
   }
@@ -424,6 +486,13 @@ function buildHumanizationActionPlan(analysis) {
 }
 
 function getHumanizationDelta(draftAnalysis, humanizedAnalysis) {
+  if (isSilentRecording(draftAnalysis) || isSilentRecording(humanizedAnalysis)) {
+    return [{
+      label: "Comparison withheld",
+      status: "Needs Review",
+      note: "At least one decoded recording is silent. Check recording integrity before comparing musical screening indicators.",
+    }];
+  }
   if (
     !draftAnalysis ||
     !humanizedAnalysis ||
@@ -528,9 +597,11 @@ function getHumanizationDelta(draftAnalysis, humanizedAnalysis) {
 }
 
 function getTechnicalFormatNotes(analysis) {
+  if (isSilentRecording(analysis)) return [SILENT_RECORDING_NOTE];
   if (!analysis || analysis.status !== "Ready") return [];
 
-  const notes = [];
+  const notes = getSignalIntegrityReviewClues(analysis)
+    .map((clue) => clue.note);
 
   notes.push("Technical readiness is an automated screening estimate based on browser-decoded measurements, not a verified source-file clipping or true-peak assessment. Producer listening and final export checks are still required.");
 
@@ -676,10 +747,19 @@ function buildAudioFactRows(metadata, analysis, label, { includeStereoBalance = 
     addRow("measurement", { label: `${label} Duration`, value: formatDuration(metadata.duration) });
     addRow("measurement", { label: `${label} Size`, value: formatFileSize(metadata.size) });
   }
-  if (analysis && analysis.status === "Ready") {
+  const silent = isSilentRecording(analysis);
+
+  if (analysis && (analysis.status === "Ready" || silent)) {
+    if (silent) {
+      addRow("status", { label: `${label} Analysis`, value: analysis.status });
+    }
+
     addRow("measurement", { label: includeSourceWav ? `${label} Decoded Peak` : `${label} Peak`, value: analysis.peakDb });
-    addRow("heuristic", { label: `${label} Clipping Risk`, value: analysis.clippingRisk });
-    addRow("heuristic", { label: `${label} Dynamics`, value: analysis.dynamics });
+
+    if (!silent) {
+      addRow("heuristic", { label: `${label} Clipping Risk`, value: analysis.clippingRisk });
+      addRow("heuristic", { label: `${label} Dynamics`, value: analysis.dynamics });
+    }
     if (analysis.sampleRate) addRow("measurement", { label: includeSourceWav ? `${label} Decoded Analysis Sample Rate` : `${label} Sample Rate`, value: `${analysis.sampleRate} Hz` });
     if (analysis.channels) addRow("measurement", { label: includeSourceWav ? `${label} Decoded Channels` : `${label} Channels`, value: `${analysis.channels}` });
     if (includeSourceWav && analysis.sourceWav) {
@@ -695,9 +775,11 @@ function buildAudioFactRows(metadata, analysis, label, { includeStereoBalance = 
         });
       }
     }
-    addRow("heuristic", { label: `${label} Technical Readiness`, value: `${getTechnicalReadinessScore(analysis)}/100` });
-    if (analysis.brightness) addRow("heuristic", { label: `${label} Brightness`, value: analysis.brightness });
-    if (analysis.textureStability) addRow("heuristic", { label: `${label} Texture Stability`, value: analysis.textureStability });
+    if (!silent) {
+      addRow("heuristic", { label: `${label} Technical Readiness`, value: `${getTechnicalReadinessScore(analysis)}/100` });
+      if (analysis.brightness) addRow("heuristic", { label: `${label} Brightness`, value: analysis.brightness });
+      if (analysis.textureStability) addRow("heuristic", { label: `${label} Texture Stability`, value: analysis.textureStability });
+    }
     if (includeStereoBalance && analysis.stereoBalance) {
       addRow("measurement", { label: `${label} Stereo Balance`, value: formatStereoBalance(analysis.stereoBalance) });
     }
@@ -716,6 +798,14 @@ function buildAudioFactsSentence(metadata, analysis, label = "uploaded file") {
     facts.push(`duration is ${formatDuration(metadata.duration)}`);
     facts.push(`file size is ${formatFileSize(metadata.size)}`);
   }
+  if (isSilentRecording(analysis)) {
+    facts.push("decoded recording is silent");
+    facts.push(`peak level is ${analysis.peakDb}`);
+    if (analysis.sampleRate) facts.push(`sample rate is ${analysis.sampleRate} Hz`);
+    if (analysis.channels) facts.push(`channels detected: ${analysis.channels}`);
+    facts.push("musical screening scores are withheld");
+  }
+
   if (analysis && analysis.status === "Ready") {
     facts.push(`peak level is ${analysis.peakDb}`);
     facts.push(`clipping risk is ${analysis.clippingRisk.toLowerCase()}`);
@@ -731,6 +821,7 @@ function buildAudioFactsSentence(metadata, analysis, label = "uploaded file") {
 }
 
 function buildArtifactClueSentence(analysis) {
+  if (isSilentRecording(analysis)) return SILENT_RECORDING_NOTE;
   if (!analysis || analysis.status !== "Ready") return "";
   const clues = buildArtifactClues(analysis).filter((clue) => clue.level !== "Stable" && clue.level !== "Waiting");
   if (!clues.length) return "The early artifact clue scan did not flag any obvious technical warning signs.";
@@ -857,6 +948,7 @@ function getBeforeAfterImprovementLabel(score) {
 }
 
 export {
+  getDecodedSignalStatus,
   clampScore,
   getScoreLabel,
   getDeliveryReadiness,

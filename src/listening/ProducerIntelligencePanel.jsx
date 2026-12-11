@@ -61,7 +61,9 @@ export default function ProducerIntelligencePanel(props) {
           Required technical analysis
         </span>
         <span className="text-sm font-semibold">
-          {analysisLabels[guidance.analysisState] ?? "Awaiting analysis"}
+          {guidance.recordingIntegrityBlocked
+            ? "Recording integrity issue"
+            : analysisLabels[guidance.analysisState] ?? "Awaiting analysis"}
         </span>
       </div>
 

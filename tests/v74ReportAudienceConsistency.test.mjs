@@ -96,7 +96,7 @@ test("client report overrides the stored action plan tone preference", () => {
 
   assert.match(
     actions,
-    /buildActionPlanForTone\(activeAnalysis, noteTone\)/
+    /buildActionPlanForTone\(activeAnalysis, noteTone, evidenceContext\)/
   );
 
   assert.match(

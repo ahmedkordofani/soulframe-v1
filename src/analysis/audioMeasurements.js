@@ -20,7 +20,19 @@ export function measureAudioBuffer(audioBuffer) {
     (_, index) => audioBuffer.getChannelData(index)
   );
 
+  if (channels.some((channel) =>
+    !channel ||
+    !Number.isSafeInteger(channel.length) ||
+    channel.length < 0
+  )) {
+    throw new TypeError("Valid audio channel data is required.");
+  }
+
   const frameCount = channels[0].length;
+
+  if (frameCount === 0) {
+    throw new RangeError("Audio buffer cannot be empty.");
+  }
 
   if (channels.some((channel) => channel.length !== frameCount)) {
     throw new RangeError("Audio channels must have equal frame counts.");
@@ -35,6 +47,11 @@ export function measureAudioBuffer(audioBuffer) {
   for (const channel of channels) {
     for (let i = 0; i < frameCount; i += 1) {
       const sample = channel[i];
+
+      if (!Number.isFinite(sample)) {
+        throw new RangeError("Audio samples must be finite.");
+      }
+
       const previous = i > 0 ? channel[i - 1] : sample;
       const absolute = Math.abs(sample);
 

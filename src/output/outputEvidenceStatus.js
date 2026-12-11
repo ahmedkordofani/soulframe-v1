@@ -12,6 +12,14 @@ export function getV54OutputEvidenceStatus(reviewMode, draftAnalysis, humanizedA
   });
   const isComparison = context.reviewMode === "compare";
 
+  if (context.recordingIntegrityBlocked) {
+    return {
+      label: "Recording integrity issue",
+      description: `${context.recordingIntegrityNote} Delivery preparation remains incomplete.`,
+      needsAnalysis: true,
+    };
+  }
+
   if (!context.draftAnalysisReady) {
     return {
       label: "Preview only",

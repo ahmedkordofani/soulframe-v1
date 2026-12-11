@@ -42,6 +42,24 @@ export function getReportEvidenceContext({
     isComparison &&
     humanizedAudioAnalysis?.status === "Ready";
 
+  const draftRecordingSilent =
+    draftAudioAnalysis?.status === "Silent recording";
+
+  const revisedRecordingSilent =
+    isComparison &&
+    humanizedAudioAnalysis?.status === "Silent recording";
+
+  const recordingIntegrityBlocked =
+    draftRecordingSilent || revisedRecordingSilent;
+
+  const recordingIntegrityNote = draftRecordingSilent
+    ? revisedRecordingSilent
+      ? "Both decoded recordings are silent. Check both source files and export settings before continuing."
+      : "The original decoded recording is silent. Check the source file and export settings before continuing."
+    : revisedRecordingSilent
+      ? "The revised decoded recording is silent. Check the source file and export settings before continuing."
+      : null;
+
   const analysisComplete =
     draftAnalysisReady &&
     (!isComparison || revisedAnalysisReady);
@@ -70,5 +88,9 @@ export function getReportEvidenceContext({
     revisedAnalysisReady,
     analysisState,
     analysisComplete,
+    draftRecordingSilent,
+    revisedRecordingSilent,
+    recordingIntegrityBlocked,
+    recordingIntegrityNote,
   };
 }

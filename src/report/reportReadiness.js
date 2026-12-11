@@ -21,6 +21,16 @@ export function getReportComparisonEvidenceNote(
     return "Single-draft report path.";
   }
 
+  const context = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  if (context.recordingIntegrityBlocked) {
+    return `Before / After comparison withheld. ${context.recordingIntegrityNote}`;
+  }
+
   if (!isReportAnalysisComplete(reviewMode, draftAnalysis, humanizedAnalysis)) {
     return "Before / After evidence pending: complete audio checks for both tracks.";
   }
@@ -34,6 +44,16 @@ export function getReportClientSummary(
   humanizedAnalysis,
   completedSummary
 ) {
+  const context = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  if (context.recordingIntegrityBlocked) {
+    return `${context.recordingIntegrityNote} Musical assessment and delivery preparation are withheld. Producer review and approval are required.`;
+  }
+
   if (isReportAnalysisComplete(reviewMode, draftAnalysis, humanizedAnalysis)) {
     return completedSummary;
   }

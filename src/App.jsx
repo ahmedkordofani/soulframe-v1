@@ -298,6 +298,10 @@ const publicShareLinks = [
 
 function makeClientSafeAction(actionItem) {
   const clientSafeMap = {
+    "Check the source recording": {
+      action: "Check the source recording",
+      detail: "The decoded recording is silent. I will check the source file and export settings before musical assessment or delivery preparation continues.",
+    },
     "Smooth harsh top-end": {
       action: "Refine high-frequency detail",
       detail: "I will review the high-frequency detail and make adjustments if listening confirms that tonal refinement is needed.",
@@ -356,15 +360,31 @@ function makeClientSafeAction(actionItem) {
   };
 }
 
-function buildActionPlanForTone(analysis, tone = "producer") {
+function buildRecordingIntegrityReviewNote(evidenceContext) {
+  if (!evidenceContext?.recordingIntegrityBlocked) return null;
+
+  return `${evidenceContext.recordingIntegrityNote} Musical assessment and delivery preparation are withheld. Producer listening and approval are required before client delivery.`;
+}
+
+function buildActionPlanForTone(analysis, tone = "producer", evidenceContext = null) {
+  const integrityNote = buildRecordingIntegrityReviewNote(evidenceContext);
+
+  if (integrityNote) {
+    return [{
+      priority: "Review",
+      action: "Check the source recording",
+      detail: integrityNote,
+    }];
+  }
+
   const actionPlan = buildHumanizationActionPlan(analysis);
   if (tone !== "client") return actionPlan;
   return actionPlan.map(makeClientSafeAction);
 }
 
-function buildClientActionPlanText(projectSession, analysis) {
+function buildClientActionPlanText(projectSession, analysis, evidenceContext = null) {
   const newline = String.fromCharCode(10);
-  const actionPlan = buildActionPlanForTone(analysis, "client");
+  const actionPlan = buildActionPlanForTone(analysis, "client", evidenceContext);
   const lines = [];
 
   lines.push("SOULFRAME CLIENT ACTION PLAN");
@@ -417,6 +437,27 @@ function buildClientSafeReportSummaryText(projectSession, report, analysis, revi
 }
 
 function buildRevisionChecklistItems(report, analysis, reviewMode, context = null) {
+  if (context?.recordingIntegrityBlocked) {
+    return [
+      {
+        label: context.recordingIntegrityNote,
+        status: "Recording Integrity",
+      },
+      {
+        label: "Reconnect valid recordings and repeat the required technical review.",
+        status: "Technical Review",
+      },
+      {
+        label: "Withhold musical revision planning and delivery preparation until recording integrity is resolved.",
+        status: "On Hold",
+      },
+      {
+        label: "Obtain producer listening review and approval before client delivery.",
+        status: "Approval Required",
+      },
+    ];
+  }
+
   if (!context?.includeDemoContent) {
     const items = [
       {
@@ -568,7 +609,28 @@ function getActionPlanToneLabel(tone) {
   return tone === "client" ? "Client-Safe Notes" : "Producer Notes";
 }
 
-function buildDeliveryChecklist(analysis, reviewMode = "draft") {
+function buildDeliveryChecklist(analysis, reviewMode = "draft", evidenceContext = null) {
+  if (
+    evidenceContext?.recordingIntegrityBlocked ||
+    analysis?.status === "Silent recording"
+  ) {
+    return [
+      {
+        label: evidenceContext?.recordingIntegrityNote ||
+          "The decoded recording is silent. Check the source file and export settings before continuing.",
+        status: "Recording Integrity",
+      },
+      {
+        label: "Repeat technical review with valid recordings before preparing delivery.",
+        status: "On Hold",
+      },
+      {
+        label: "Obtain producer listening review and approval before client delivery.",
+        status: "Approval Required",
+      },
+    ];
+  }
+
   const baseItems = [
     { label: "Confirm the track still feels emotionally natural after technical cleanup", status: "Creative Check" },
     { label: "Listen on headphones, laptop speakers, and phone speakers", status: "Playback Check" },
@@ -686,6 +748,18 @@ function buildClientUpdate(report, mode = "balanced", projectSession = defaultPr
       parts.push(
         `The project intake lists the main concern as ${getSessionValue(projectSession, "mainConcern")}.`
       );
+    }
+
+    if (evidenceContext.recordingIntegrityBlocked) {
+      parts.push(evidenceContext.recordingIntegrityNote);
+      parts.push(
+        "Musical assessment and delivery preparation are withheld until the recording integrity issue is resolved."
+      );
+      parts.push(
+        "Producer listening review and approval are required before sharing this update."
+      );
+
+      return parts.join(" ");
     }
 
     if (evidenceContext.analysisComplete) {
@@ -855,7 +929,11 @@ function buildFullReportText({ report, reviewMode, projectSession, draftAudioMet
   } else {
     lines.push("ASSESSMENT SOURCE: PROJECT EVIDENCE");
 
-    if (evidenceContext.analysisComplete) {
+    if (evidenceContext.recordingIntegrityBlocked) {
+      lines.push("Recording integrity issue.");
+      lines.push(evidenceContext.recordingIntegrityNote);
+      lines.push("Musical assessment and delivery preparation are withheld.");
+    } else if (evidenceContext.analysisComplete) {
       lines.push("Technical audio analysis is available for the current review.");
     } else if (evidenceContext.analysisState === "partial") {
       lines.push("Technical analysis is incomplete. Only available evidence is reported.");
@@ -935,6 +1013,37 @@ function buildFullReportText({ report, reviewMode, projectSession, draftAudioMet
     lines.push("");
   }
   // END CLASSIFIED AUDIO EVIDENCE EXPORT
+
+  if (evidenceContext.recordingIntegrityBlocked) {
+    if (reviewMode === "compare") {
+      lines.push("BEFORE / AFTER COMPARISON");
+      lines.push("Comparison withheld because a required decoded recording is silent.");
+      lines.push("");
+    }
+
+    lines.push("RECORDING INTEGRITY REVIEW");
+    lines.push(evidenceContext.recordingIntegrityNote);
+    lines.push("Any available indicators describe individual non-silent recordings only.");
+    lines.push("Overall humanization priority and technical readiness are not assessed for this review.");
+    lines.push("");
+
+    lines.push(isClientReport ? "CLIENT-SAFE ACTION PLAN" : "HUMANIZATION ACTION PLAN");
+    lines.push("1. [Review] Check the source recording and export settings.");
+    lines.push("2. Reconnect valid audio and repeat the technical review.");
+    lines.push("3. Obtain producer listening review and approval before client delivery.");
+    lines.push("");
+
+    lines.push("CLIENT UPDATE");
+    lines.push(buildClientUpdate(null, "balanced", projectSession, {
+      reviewMode,
+      draftMetadata: draftAudioMetadata,
+      humanizedMetadata: humanizedAudioMetadata,
+      draftAnalysis: draftAudioAnalysis,
+      humanizedAnalysis: humanizedAudioAnalysis,
+    }));
+
+    return lines.join(newline);
+  }
 
   if (reviewMode === "compare") {
     lines.push("BEFORE / AFTER COMPARISON");
@@ -1100,7 +1209,7 @@ function runSoulFrameTests() {
     getDynamicsLabel(0.15) === "Moderate" &&
     getBrightnessLabel(0.5) === "Bright / Potentially Harsh" &&
     getTextureStabilityLabel(0.4) === "Unstable / Busy" &&
-    buildArtifactClues({ status: "Ready", brightness: "Bright / Potentially Harsh", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }).some((clue) => clue.title.includes("shimmer")) &&
+    buildArtifactClues({ status: "Ready", brightness: "Bright / Potentially Harsh", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }).some((clue) => clue.title === "High-frequency detail review") &&
     buildAudioFactRows(null, { status: "Ready", peakDb: "-1.0 dB", clippingRisk: "Low", dynamics: "Moderate", sampleRate: 44100, channels: 2 }, "Draft").some((row) => row.label === "Draft Sample Rate") &&
     buildArtifactClueSentence({ status: "Ready", brightness: "Bright / Potentially Harsh", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }).includes("artifact clue") &&
     buildListeningFocusItems({ status: "Ready", brightness: "Bright / Potentially Harsh", textureStability: "Stable", dynamics: "Moderate", clippingRisk: "Low" }).length > 0 &&
@@ -1540,7 +1649,9 @@ function AudioHealthCheck({ analysis, label }) {
           <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
             <p className="text-sm font-semibold text-zinc-100">Technical Format Notes</p>
             <span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-300">
-              {getTechnicalReadinessLabel(getTechnicalReadinessScore(analysis))}
+              {analysis.status === "Silent recording"
+                ? "Silent recording"
+                : getTechnicalReadinessLabel(getTechnicalReadinessScore(analysis))}
             </span>
           </div>
           <div className="space-y-2">
@@ -4063,7 +4174,9 @@ function buildV51AnalyzeWorkspaceSummary(projectSession = defaultProjectSession,
   const context = buildV42ReportContext(projectSession, reviewMode, activeAnalysis);
   const qualityGate = buildV42ReportQualityGate(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
-  const uploadState = evidenceContext.reviewMode === "compare"
+  const uploadState = evidenceContext.recordingIntegrityBlocked
+    ? "Recording integrity issue"
+    : evidenceContext.reviewMode === "compare"
     ? evidenceContext.analysisComplete
       ? "Both versions ready"
       : evidenceContext.analysisState === "partial"
@@ -4073,7 +4186,9 @@ function buildV51AnalyzeWorkspaceSummary(projectSession = defaultProjectSession,
       ? "Draft ready"
       : "Waiting for draft";
 
-  const analysisDetail = evidenceContext.analysisComplete
+  const analysisDetail = evidenceContext.recordingIntegrityBlocked
+    ? evidenceContext.recordingIntegrityNote
+    : evidenceContext.analysisComplete
     ? "Required technical analysis is complete. Producer listening and approval remain separate."
     : evidenceContext.reviewMode === "compare"
       ? draftReady
@@ -4101,12 +4216,16 @@ function buildV51AnalyzeWorkspaceSummary(projectSession = defaultProjectSession,
     },
     {
       label: "Quality Preview",
-      value: `${qualityGate.score}/100`,
+      value: evidenceContext.recordingIntegrityBlocked
+        ? "Not assessed"
+        : `${qualityGate.score}/100`,
       detail: qualityGate.label,
     },
   ];
 
-  const nextAnalyzeAction = evidenceContext.analysisComplete
+  const nextAnalyzeAction = evidenceContext.recordingIntegrityBlocked
+    ? `${evidenceContext.recordingIntegrityNote} Repeat technical review before continuing.`
+    : evidenceContext.analysisComplete
     ? "Review the technical findings, then continue to the Report tab. Producer listening and approval are still required."
     : evidenceContext.reviewMode === "compare"
       ? draftReady
@@ -5729,6 +5848,12 @@ function buildV53ClientDeliveryExperience(projectSession = defaultProjectSession
   const manifest = buildV42ReportExportManifest(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const qualityGate = buildV42ReportQualityGate(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
+  const recordingIntegrityBlocked =
+    qualityGate.recordingIntegrityBlocked === true;
+
+  const analysisComplete =
+    qualityGate.analysisComplete === true;
+
   const readinessScore = Math.round(
     Math.min(
       100,
@@ -5741,26 +5866,60 @@ function buildV53ClientDeliveryExperience(projectSession = defaultProjectSession
   const deliverables = [
     {
       label: "Producer Brief",
-      status: outputPack.producerBrief.length > 120 ? "Ready" : "Review",
-      detail: "Internal production direction for the final humanization pass.",
+      status: recordingIntegrityBlocked
+        ? "Review required"
+        : analysisComplete && outputPack.producerBrief.length > 120
+          ? "Ready"
+          : "Review",
+      detail: recordingIntegrityBlocked
+        ? "Internal recording integrity guidance. Musical assessment is withheld."
+        : analysisComplete
+          ? "Internal production direction requiring producer review."
+          : "Preliminary internal draft. Required analysis is incomplete.",
     },
     {
       label: "Client Update",
-      status: outputPack.clientUpdate.length > 100 ? "Ready" : "Review",
-      detail: "Client-safe explanation of what changed and what happens next.",
+      status: recordingIntegrityBlocked
+        ? "Draft only"
+        : analysisComplete && outputPack.clientUpdate.length > 100
+          ? "Ready"
+          : "Review",
+      detail: recordingIntegrityBlocked
+        ? "Draft communication about the recording integrity issue. Producer approval is required."
+        : analysisComplete
+          ? "Client-facing draft requiring producer review and approval."
+          : "Preliminary client communication. Required analysis is incomplete.",
     },
     {
       label: "Revision Checklist",
-      status: outputPack.revisionChecklist.length > 0 ? "Ready" : "Review",
-      detail: "Practical revision tasks before final delivery.",
+      status: recordingIntegrityBlocked
+        ? "Integrity checks"
+        : analysisComplete && outputPack.revisionChecklist.length > 0
+          ? "Ready"
+          : "Review",
+      detail: recordingIntegrityBlocked
+        ? "Resolve the recording integrity issue before musical revision planning."
+        : analysisComplete
+          ? "Proposed revision tasks requiring producer confirmation."
+          : "Preliminary checklist. Complete the required analysis first.",
     },
   ];
 
-  const readinessLabel = readinessScore >= 85
-    ? "Ready for final human read-through"
-    : readinessScore >= 65
-      ? "Almost ready"
-      : "Needs another focused pass";
+  const readinessLabel = recordingIntegrityBlocked
+    ? "Resolve recording integrity before preparing client delivery."
+    : !analysisComplete
+      ? "Complete the required technical analysis."
+      : readinessScore >= 85
+        ? "Ready for final human read-through"
+        : readinessScore >= 65
+          ? "Almost ready"
+          : "Needs another focused pass";
+
+  const readinessDisplay = recordingIntegrityBlocked
+    ? "On hold"
+    : !analysisComplete
+      ? "Pending"
+      : `${readinessScore}/100`;
 
   const clientMessage = outputPack.clientUpdate || report.clientSummary;
 
@@ -5771,12 +5930,29 @@ function buildV53ClientDeliveryExperience(projectSession = defaultProjectSession
     subtitle: "A final producer-facing checkpoint for deciding what is ready to send, what still needs review, and how to communicate the next step clearly.",
     readinessScore,
     readinessLabel,
-    readinessNote: "Readiness combines report quality, handoff checks, and export completeness. It remains decision support rather than an automatic approval.",
+    readinessDisplay,
+    readinessHeading: recordingIntegrityBlocked
+      ? "Delivery preparation"
+      : "Readiness",
+    recordingIntegrityBlocked,
+    readinessNote: recordingIntegrityBlocked
+      ? "The recording integrity issue takes precedence over preparation scores. Musical assessment and delivery preparation are withheld."
+      : !analysisComplete
+        ? "Required technical analysis is incomplete. Available materials are preliminary drafts."
+        : "Readiness combines report quality, handoff checks, and export completeness. It remains decision support rather than an automatic approval.",
     deliveryStatus: handoff.handoffStatus,
     recommendedOutput: report.recommendedOutput,
     deliverySummary: handoff.finalRecommendation,
     deliverables,
-    humanChecks: [
+    humanCheckHeading: recordingIntegrityBlocked
+      ? "Recording Integrity Checks"
+      : "Final Human Check",
+    humanChecks: recordingIntegrityBlocked ? [
+      qualityGate.recordingIntegrityNote,
+      "Verify the source recording and replace any affected file with the intended audio.",
+      "Repeat the required technical analysis before musical assessment or revision planning.",
+      "Obtain producer listening review and approval before client delivery.",
+    ] : [
       "Listen through the full track once without watching the analysis.",
       "Confirm the revision still serves the emotional and musical intention.",
       "Read the client message out loud and remove anything that sounds overly technical or automated.",
@@ -5799,7 +5975,7 @@ function buildV53ClientDeliveryExperienceText(projectSession = defaultProjectSes
     "",
     delivery.title,
     "",
-    `Readiness: ${delivery.readinessScore}/100 · ${delivery.readinessLabel}`,
+    `${delivery.readinessHeading}: ${delivery.readinessDisplay} · ${delivery.readinessLabel}`,
     `Delivery status: ${delivery.deliveryStatus}`,
     `Recommended output: ${delivery.recommendedOutput}`,
     "",
@@ -5809,7 +5985,7 @@ function buildV53ClientDeliveryExperienceText(projectSession = defaultProjectSes
     "DELIVERABLES",
     ...delivery.deliverables.map((item) => `- ${item.label}: ${item.status} — ${item.detail}`),
     "",
-    "FINAL HUMAN CHECK",
+    delivery.humanCheckHeading.toUpperCase(),
     ...delivery.humanChecks.map((item, index) => `${index + 1}. ${item}`),
     "",
     "CLIENT MESSAGE",
@@ -6214,9 +6390,23 @@ function RevisionPlan({ reviewMode, selectedReport, projectSession, draftAudioMe
 
 function BeforeAfterComparisonSummary({ draftMetadata, humanizedMetadata, draftAnalysis, humanizedAnalysis, reviewMode }) {
   if (reviewMode !== "compare") return null;
-  const comparisonRows = buildBeforeAfterComparison(draftMetadata, humanizedMetadata, draftAnalysis, humanizedAnalysis);
+  const evidenceContext = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+  const integrityNote = buildRecordingIntegrityReviewNote(evidenceContext);
+  const comparisonRows = evidenceContext.recordingIntegrityBlocked
+    ? []
+    : buildBeforeAfterComparison(draftMetadata, humanizedMetadata, draftAnalysis, humanizedAnalysis);
 
-  if (!comparisonRows.length) return <Card><CardContent className="p-6"><h2 className="text-2xl font-semibold">Before / After Audio Comparison</h2><p className="mt-2 text-sm text-zinc-400">Upload both the original AI draft and the humanized edit to compare the real audio changes.</p></CardContent></Card>;
+  const comparisonFallback = integrityNote
+    ? `Comparison withheld. ${integrityNote}`
+    : !draftMetadata || !humanizedMetadata
+      ? "Upload both the original AI draft and the humanized edit to compare measured audio properties."
+      : "Complete technical analysis of both recordings before comparing measured audio properties.";
+
+  if (!comparisonRows.length) return <Card><CardContent className="p-6"><h2 className="text-2xl font-semibold">Before / After Audio Comparison</h2><p className="mt-2 text-sm text-zinc-400">{comparisonFallback}</p></CardContent></Card>;
   return (
     <Card>
       <CardContent className="p-6">
@@ -6328,7 +6518,19 @@ function AudioFactsSummary({ draftMetadata, humanizedMetadata, draftAnalysis, hu
 
 function ArtifactCluePanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const clues = buildArtifactClues(activeAnalysis);
+  const evidenceContext = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+  const integrityNote = buildRecordingIntegrityReviewNote(evidenceContext);
+  const clues = integrityNote
+    ? [{
+        title: "Recording integrity issue",
+        level: "Technical",
+        note: integrityNote,
+      }]
+    : buildArtifactClues(activeAnalysis);
 
   return (
     <Card>
@@ -6355,7 +6557,15 @@ function ArtifactCluePanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
 
 function ListeningFocusPanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const focusItems = buildListeningFocusItems(activeAnalysis);
+  const evidenceContext = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+  const integrityNote = buildRecordingIntegrityReviewNote(evidenceContext);
+  const focusItems = integrityNote
+    ? [integrityNote]
+    : buildListeningFocusItems(activeAnalysis);
 
   return (
     <Card>
@@ -6381,9 +6591,25 @@ function ListeningFocusPanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
 
 function HumanizationPriorityPanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const priorityScore = getHumanizationPriorityScore(activeAnalysis);
-  const priorityLabel = getHumanizationPriorityLabel(priorityScore);
-  const priorityNote = getHumanizationPriorityNote(activeAnalysis);
+  const evidenceContext = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  const priorityScore =
+    evidenceContext.recordingIntegrityBlocked ||
+    activeAnalysis?.status !== "Ready"
+      ? null
+      : getHumanizationPriorityScore(activeAnalysis);
+
+  const priorityLabel = evidenceContext.recordingIntegrityBlocked
+    ? "Silent recording"
+    : getHumanizationPriorityLabel(priorityScore);
+
+  const priorityNote = evidenceContext.recordingIntegrityBlocked
+    ? `${evidenceContext.recordingIntegrityNote} Musical assessment and delivery preparation are withheld.`
+    : getHumanizationPriorityNote(activeAnalysis);
 
   return (
     <Card>
@@ -6396,7 +6622,7 @@ function HumanizationPriorityPanel({ draftAnalysis, humanizedAnalysis, reviewMod
             </p>
           </div>
           <div className="rounded-3xl border border-zinc-800 bg-black px-5 py-4 text-right">
-            <p className="text-3xl font-bold text-zinc-100">{priorityScore}/100</p>
+            <p className="text-3xl font-bold text-zinc-100">{priorityScore === null ? "Not assessed" : `${priorityScore}/100`}</p>
             <p className="text-sm text-zinc-400">{priorityLabel}</p>
           </div>
         </div>
@@ -6410,7 +6636,18 @@ function HumanizationPriorityPanel({ draftAnalysis, humanizedAnalysis, reviewMod
 
 function SectionReviewNotesPanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const sectionNotes = buildSectionReviewNotes(activeAnalysis);
+  const evidenceContext = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+  const integrityNote = buildRecordingIntegrityReviewNote(evidenceContext);
+  const sectionNotes = integrityNote
+    ? [{
+        section: "Recording integrity",
+        note: integrityNote,
+      }]
+    : buildSectionReviewNotes(activeAnalysis);
 
   return (
     <Card>
@@ -6440,11 +6677,16 @@ function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewM
   const [copyActionStatus, setCopyActionStatus] = useState("Copy Client Plan");
   const [downloadActionStatus, setDownloadActionStatus] = useState("Download Client Plan");
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const actions = buildActionPlanForTone(activeAnalysis, noteTone);
+  const evidenceContext = getReportEvidenceContext({
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+  const actions = buildActionPlanForTone(activeAnalysis, noteTone, evidenceContext);
 
   async function handleCopyClientActionPlan() {
     try {
-      await navigator.clipboard.writeText(buildClientActionPlanText(projectSession || defaultProjectSession, activeAnalysis));
+      await navigator.clipboard.writeText(buildClientActionPlanText(projectSession || defaultProjectSession, activeAnalysis, evidenceContext));
       setCopyActionStatus("Copied");
       window.setTimeout(() => setCopyActionStatus("Copy Client Plan"), 1500);
     } catch {
@@ -6456,7 +6698,7 @@ function HumanizationActionPlanPanel({ draftAnalysis, humanizedAnalysis, reviewM
   function handleDownloadClientActionPlan() {
     const projectName = getSessionValue(projectSession || defaultProjectSession, "projectName");
     const fileName = `${makeSafeFileName(projectName)}_Client_Action_Plan.txt`;
-    const downloaded = downloadTextFile(fileName, buildClientActionPlanText(projectSession || defaultProjectSession, activeAnalysis));
+    const downloaded = downloadTextFile(fileName, buildClientActionPlanText(projectSession || defaultProjectSession, activeAnalysis, evidenceContext));
     setDownloadActionStatus(downloaded ? "Downloaded" : "Download failed");
     window.setTimeout(() => setDownloadActionStatus("Download Client Plan"), 1500);
   }
@@ -6546,6 +6788,10 @@ function getSessionSummaryExportStatus(reviewMode, draftAnalysis, humanizedAnaly
     humanizedAudioAnalysis: humanizedAnalysis,
   });
 
+  if (context.recordingIntegrityBlocked) {
+    return "Recording integrity issue; delivery preparation withheld";
+  }
+
   if (context.analysisComplete) {
     return "Technical analysis complete; producer approval required";
   }
@@ -6559,11 +6805,27 @@ function getSessionSummaryExportStatus(reviewMode, draftAnalysis, humanizedAnaly
 
 function buildSessionSummaryText(projectSession, draftAnalysis, humanizedAnalysis, reviewMode, selectedPreset) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const readinessScore = getTechnicalReadinessScore(activeAnalysis);
-  const priorityScore = getHumanizationPriorityScore(activeAnalysis);
+  const integrity = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  const readinessScore = integrity.recordingIntegrityBlocked
+    ? null
+    : getTechnicalReadinessScore(activeAnalysis);
+  const priorityScore = integrity.recordingIntegrityBlocked
+    ? null
+    : getHumanizationPriorityScore(activeAnalysis);
   const priorityLabel = getHumanizationPriorityLabel(priorityScore);
-  const actionPlan = buildHumanizationActionPlan(activeAnalysis);
-  const mainFocus = actionPlan.map((item) => item.action).slice(0, 3).join(", ");
+  const actionPlan = integrity.recordingIntegrityBlocked
+    ? []
+    : buildHumanizationActionPlan(activeAnalysis);
+
+  const mainFocus = integrity.recordingIntegrityBlocked
+    ? integrity.recordingIntegrityNote
+    : actionPlan.map((item) => item.action).slice(0, 3).join(", ");
   const exportStatus = getSessionSummaryExportStatus(
     reviewMode, draftAnalysis, humanizedAnalysis
   );
@@ -6576,8 +6838,8 @@ function buildSessionSummaryText(projectSession, draftAnalysis, humanizedAnalysi
     `Client: ${projectSession.clientName || "Not specified"}`,
     `Mode: ${reviewMode === "compare" ? "Before / After Review" : "Draft Review"}`,
     `Review Preset: ${selectedPreset || "Standard"}`,
-    `Technical Readiness: ${activeAnalysis && activeAnalysis.status === "Ready" ? `${readinessScore}/100` : "Waiting"}`,
-    `Humanization Priority: ${activeAnalysis && activeAnalysis.status === "Ready" ? `${priorityLabel} (${priorityScore}/100)` : "Waiting"}`,
+    `Technical Readiness: ${integrity.recordingIntegrityBlocked ? "Not assessed" : activeAnalysis && activeAnalysis.status === "Ready" ? `${readinessScore}/100` : "Waiting"}`,
+    `Humanization Priority: ${integrity.recordingIntegrityBlocked ? "Not assessed" : activeAnalysis && activeAnalysis.status === "Ready" ? `${priorityLabel} (${priorityScore}/100)` : "Waiting"}`,
     `Main Focus: ${mainFocus || "Upload audio to generate focus"}`,
     `Export Status: ${exportStatus}`,
   ].join(newline);
@@ -6586,11 +6848,27 @@ function buildSessionSummaryText(projectSession, draftAnalysis, humanizedAnalysi
 function SessionSummaryCard({ projectSession, draftAnalysis, humanizedAnalysis, reviewMode, selectedPreset }) {
   const [copyStatus, setCopyStatus] = useState("Copy Summary");
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const readinessScore = getTechnicalReadinessScore(activeAnalysis);
-  const priorityScore = getHumanizationPriorityScore(activeAnalysis);
+  const integrity = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  const readinessScore = integrity.recordingIntegrityBlocked
+    ? null
+    : getTechnicalReadinessScore(activeAnalysis);
+  const priorityScore = integrity.recordingIntegrityBlocked
+    ? null
+    : getHumanizationPriorityScore(activeAnalysis);
   const priorityLabel = getHumanizationPriorityLabel(priorityScore);
-  const actionPlan = buildHumanizationActionPlan(activeAnalysis);
-  const mainFocus = actionPlan.map((item) => item.action).slice(0, 3).join(", ");
+  const actionPlan = integrity.recordingIntegrityBlocked
+    ? []
+    : buildHumanizationActionPlan(activeAnalysis);
+
+  const mainFocus = integrity.recordingIntegrityBlocked
+    ? integrity.recordingIntegrityNote
+    : actionPlan.map((item) => item.action).slice(0, 3).join(", ");
   const exportStatus = getSessionSummaryExportStatus(
     reviewMode, draftAnalysis, humanizedAnalysis
   );
@@ -6611,8 +6889,8 @@ function SessionSummaryCard({ projectSession, draftAnalysis, humanizedAnalysis, 
     { label: "Client", value: projectSession.clientName || "Not specified" },
     { label: "Mode", value: reviewMode === "compare" ? "Before / After Review" : "Draft Review" },
     { label: "Review Preset", value: selectedPreset || "Standard" },
-    { label: "Technical Readiness", value: activeAnalysis && activeAnalysis.status === "Ready" ? `${readinessScore}/100` : "Waiting" },
-    { label: "Humanization Priority", value: activeAnalysis && activeAnalysis.status === "Ready" ? `${priorityLabel} (${priorityScore}/100)` : "Waiting" },
+    { label: "Technical Readiness", value: integrity.recordingIntegrityBlocked ? "Not assessed" : activeAnalysis && activeAnalysis.status === "Ready" ? `${readinessScore}/100` : "Waiting" },
+    { label: "Humanization Priority", value: integrity.recordingIntegrityBlocked ? "Not assessed" : activeAnalysis && activeAnalysis.status === "Ready" ? `${priorityLabel} (${priorityScore}/100)` : "Waiting" },
     { label: "Main Focus", value: mainFocus || "Upload audio to generate focus" },
     { label: "Export Status", value: exportStatus },
   ];
@@ -6720,7 +6998,14 @@ function RevisionChecklistPanel({ projectSession, report, draftAnalysis, humaniz
 
 function DeliveryChecklist({ draftAnalysis, humanizedAnalysis, reviewMode, projectSession }) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
-  const checklist = buildDeliveryChecklist(activeAnalysis, reviewMode);
+  const evidenceContext = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioAnalysis: draftAnalysis,
+    humanizedAudioAnalysis: humanizedAnalysis,
+  });
+
+  const checklist = buildDeliveryChecklist(activeAnalysis, reviewMode, evidenceContext);
   const [copyStatus, setCopyStatus] = useState("Copy Checklist");
   const [downloadStatus, setDownloadStatus] = useState("Download Checklist");
 
@@ -6823,6 +7108,20 @@ function buildEvidenceAwareClientSafeSummaryText({
     "Technical analysis status:",
   ];
 
+  if (context.recordingIntegrityBlocked) {
+    lines.push("Recording integrity issue.");
+    lines.push(context.recordingIntegrityNote);
+    lines.push("");
+    lines.push("Musical assessment and delivery preparation are withheld.");
+    lines.push("No overall humanization or technical readiness score is assigned for this review.");
+    lines.push("");
+    lines.push("Client-friendly next steps:");
+    lines.push("Check the source recording and export settings before repeating the technical review.");
+    lines.push("Producer listening review and approval are required before sharing this summary with a client.");
+
+    return lines.join("\n");
+  }
+
   if (context.analysisComplete) {
     lines.push(
       reviewMode === "compare"
@@ -6910,7 +7209,9 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
     evidenceContext.includeDemoContent;
 
   const evidenceStatus =
-    evidenceContext.analysisComplete
+    evidenceContext.recordingIntegrityBlocked
+      ? "Recording integrity issue"
+      : evidenceContext.analysisComplete
       ? "Technical analysis available"
       : evidenceContext.analysisState === "partial"
         ? "Technical comparison incomplete"

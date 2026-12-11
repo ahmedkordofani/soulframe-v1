@@ -4,6 +4,41 @@
  */
 
 export function buildProductionWorkflowSteps(context) {
+  if (context.recordingIntegrityBlocked) {
+    return [
+      {
+        title: "Original AI Draft",
+        status: context.draftRecordingSilent
+          ? "Recording integrity issue"
+          : context.draftAnalysisReady
+            ? "Analysis available"
+            : "Awaiting analysis",
+        output: context.draftRecordingSilent
+          ? "Check the original source file and export settings."
+          : "Resolve the recording integrity issue before drawing overall conclusions.",
+      },
+      {
+        title: "Edit 1 / Humanized Pass",
+        status: context.revisedRecordingSilent
+          ? "Recording integrity issue"
+          : "On hold",
+        output: context.revisedRecordingSilent
+          ? "Check the revised source file and export settings."
+          : "Musical revision planning is withheld until recording integrity is restored.",
+      },
+      {
+        title: "Client Update",
+        status: "Approval required",
+        output: "Communicate the recording integrity issue without musical conclusions. Producer approval is required.",
+      },
+      {
+        title: "Next Pass Plan",
+        status: "On hold",
+        output: "Resolve recording integrity and repeat the technical review before planning musical revisions.",
+      },
+    ];
+  }
+
   const comparison = context.reviewMode === "compare";
 
   return [
@@ -43,6 +78,15 @@ export function buildProductionWorkflowSteps(context) {
 }
 
 export function buildProductionRevisionPriorities(context) {
+  if (context.recordingIntegrityBlocked) {
+    return [
+      context.recordingIntegrityNote,
+      "Reconnect valid recordings and repeat the required technical review.",
+      "Withhold musical assessment and delivery preparation until recording integrity is restored.",
+      "Producer listening review and approval are required before client delivery.",
+    ];
+  }
+
   const priorities = [];
 
   if (!context.draftAnalysisReady) {
@@ -88,6 +132,14 @@ export function buildProductionRevisionPriorities(context) {
  * Evidence availability is not delivery readiness.
  */
 export function getProductionSnapshotStatus(context) {
+  if (context?.recordingIntegrityBlocked) {
+    return {
+      label: "Technical Review",
+      value: "Recording integrity issue",
+      note: context.recordingIntegrityNote,
+    };
+  }
+
   if (context?.analysisComplete) {
     return {
       label: "Technical Review",
@@ -115,6 +167,41 @@ export function getProductionSnapshotStatus(context) {
  * A recommended revision roadmap, not a completed revision history.
  */
 export function buildProductionRevisionTimeline(context) {
+  if (context?.recordingIntegrityBlocked) {
+    return [
+      {
+        title: "Original AI Draft",
+        status: context.draftRecordingSilent
+          ? "Recording integrity issue"
+          : context.draftAnalysisReady
+            ? "Analysis available"
+            : "Awaiting analysis",
+        focus: context.draftRecordingSilent
+          ? "Check the original source recording and export settings."
+          : "Resolve the recording integrity issue before overall assessment.",
+      },
+      {
+        title: "Edit 1 Humanization",
+        status: context.revisedRecordingSilent
+          ? "Recording integrity issue"
+          : "On hold",
+        focus: context.revisedRecordingSilent
+          ? "Check the revised source recording and export settings."
+          : "Withhold revision planning until recording integrity is restored.",
+      },
+      {
+        title: "Edit 2 Refinement",
+        status: "On hold",
+        focus: "Repeat the required technical review before planning further revisions.",
+      },
+      {
+        title: "Final Polish",
+        status: "Approval required",
+        focus: "Delivery preparation is withheld until recording integrity is resolved and producer approval is obtained.",
+      },
+    ];
+  }
+
   const comparison = context?.reviewMode === "compare";
   const originalReady = context?.draftAnalysisReady === true;
   const revisedReady = comparison &&

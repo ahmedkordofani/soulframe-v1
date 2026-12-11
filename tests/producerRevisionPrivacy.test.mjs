@@ -72,7 +72,7 @@ test("producer and client note modes remain selectable", () => {
 test("client action plan generator uses client-safe guidance", () => {
   assert.match(
     clientGenerator,
-    /buildActionPlanForTone\(analysis,\s*"client"\)/
+    /buildActionPlanForTone\(analysis,\s*"client",\s*evidenceContext\)/
   );
 
   assert.doesNotMatch(

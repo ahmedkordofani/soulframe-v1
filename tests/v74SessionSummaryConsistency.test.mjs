@@ -112,7 +112,12 @@ test("Session Summary card and clipboard share the same status helper", () => {
 });
 
 test("copied summary reports accurate project-level readiness", () => {
-  const buildSummary = new Function(
+
+  const createSessionSummaryEvaluator = (...args) =>
+    new Function("getReportEvidenceContext", ...args)
+      .bind(null, getReportEvidenceContext);
+
+  const buildSummary = createSessionSummaryEvaluator(
     "getSessionSummaryExportStatus",
     "getTechnicalReadinessScore",
     "getHumanizationPriorityScore",
