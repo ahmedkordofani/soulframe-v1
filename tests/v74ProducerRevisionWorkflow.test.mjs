@@ -33,7 +33,12 @@ test("revision next action is derived only for producer report tone", () => {
 
   assert.match(
     report,
-    /const producerNextAction = reportTone === "producer"\s*\?\s*\(buildProducerWorkflowGuidance\(\{[\s\S]*?\}\)\.recommendations\[0\] \?\? null\)\s*:\s*null;/
+    /const producerGuidance = reportTone === "producer"\s*\?\s*buildProducerWorkflowGuidance\(\{[\s\S]*?\}\)\s*:\s*null;/
+  );
+
+  assert.match(
+    report,
+    /const producerNextAction = producerGuidance\?\.recommendations\[0\] \?\? null;/
   );
 
   for (const binding of [
@@ -135,5 +140,38 @@ test("new revision recommendation is not connected to report exports", () => {
       line,
       /export|clipboard|download|buildFullReportText|localStorage|supabase/i
     );
+  }
+});
+
+test("shared guidance has one derivation and stays inside producer presentation", () => {
+  const report = getFunction("ReportView");
+  assert.equal((report.match(/\bbuildProducerWorkflowGuidance\(/g) || []).length, 1);
+  const references = app.split("\n").filter(
+    (line) => /\bproducerGuidance\b/.test(line)
+  );
+  assert.equal(references.length, 3);
+  for (const line of references) {
+    assert.doesNotMatch(
+      line,
+      /export|clipboard|download|buildFullReportText|localStorage|supabase/i
+    );
+  }
+});
+
+test("shared guidance receives project provenance and both analysis inputs", () => {
+  const report = getFunction("ReportView");
+  const derivation = report.match(
+    /const producerGuidance = reportTone === "producer"\s*\?\s*buildProducerWorkflowGuidance\(\{([\s\S]*?)\}\)/
+  )?.[1];
+  assert.ok(derivation);
+  for (const binding of [
+    "projectSession",
+    "reviewMode",
+    "draftAudioAnalysis",
+    "humanizedAudioAnalysis",
+  ]) {
+    assert.ok(derivation.split("\n").some(
+      (line) => line.trim() === `${binding},`
+    ), binding);
   }
 });

@@ -7273,8 +7273,8 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
   const [clientSummaryStatus, setClientSummaryStatus] = useState("Copy Client-Safe Summary");
   const [reportTone, setReportTone] = useState("producer");
 
-  const producerNextAction = reportTone === "producer"
-    ? (buildProducerWorkflowGuidance({
+  const producerGuidance = reportTone === "producer"
+    ? buildProducerWorkflowGuidance({
         projectSession,
         reviewMode,
         observations: producerObservations,
@@ -7286,8 +7286,9 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
         revisedUrl: revisedAudioUrl,
         draftAudioAnalysis,
         humanizedAudioAnalysis,
-      }).recommendations[0] ?? null)
+      })
     : null;
+  const producerNextAction = producerGuidance?.recommendations[0] ?? null;
 
 
 
@@ -7432,17 +7433,8 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       <ListeningFocusPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       {reportTone === "producer" ? (
         <ProducerIntelligencePanel
-          projectSession={projectSession}
+          guidance={producerGuidance}
           reviewMode={reviewMode}
-          observations={producerObservations}
-          progress={producerRevisionProgress}
-          verifications={producerBeforeAfterVerifications}
-          originalMetadata={draftAudioMetadata}
-          revisedMetadata={humanizedAudioMetadata}
-          originalUrl={originalAudioUrl}
-          revisedUrl={revisedAudioUrl}
-          draftAudioAnalysis={draftAudioAnalysis}
-          humanizedAudioAnalysis={humanizedAudioAnalysis}
         />
       ) : null}
 
@@ -7931,6 +7923,19 @@ export default function SoulFrameDraftReviewV2() {
       outputContent={({ setActiveTab }) => (
         <V54OutputWorkspaceCleanup
           evidence={getV54OutputEvidenceStatus(reviewMode, draftAudioAnalysis, humanizedAudioAnalysis)}
+          handoffGuidance={buildProducerWorkflowGuidance({
+            projectSession,
+            reviewMode,
+            observations: producerObservations,
+            progress: producerRevisionProgress,
+            verifications: producerBeforeAfterVerifications,
+            originalMetadata: draftAudioMetadata,
+            revisedMetadata: humanizedAudioMetadata,
+            originalUrl: draftAudioUrl,
+            revisedUrl: humanizedAudioUrl,
+            draftAudioAnalysis,
+            humanizedAudioAnalysis,
+          })}
           setActiveTab={setActiveTab}
           deliveryContent={
             <V53ClientDeliveryExperience

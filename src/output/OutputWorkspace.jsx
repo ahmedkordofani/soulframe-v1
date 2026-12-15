@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { buildProducerHandoffCheckpoint } from "./producerHandoffCheckpoint.js";
 
 
 
@@ -26,6 +27,7 @@ const sections = [
  */
 export function V54OutputWorkspaceCleanup({
   evidence,
+  handoffGuidance,
   deliveryContent,
   supportingContent,
   sessionsContent,
@@ -33,6 +35,9 @@ export function V54OutputWorkspaceCleanup({
 }) {
   const [activeSection, setActiveSection] = useState("delivery");
   const active = sections.find((section) => section.id === activeSection) || sections[0];
+  const checkpoint = activeSection === "delivery"
+    ? buildProducerHandoffCheckpoint(handoffGuidance)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -82,6 +87,32 @@ export function V54OutputWorkspaceCleanup({
           ))}
         </div>
       </section>
+
+      {checkpoint ? (
+        <section aria-label="Private producer handoff checkpoint" className="rounded-[2rem] border border-zinc-800 bg-zinc-950 p-6" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl font-semibold text-zinc-100">Producer Handoff Checkpoint</h2>
+            <span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-400">Private workspace</span>
+          </div>
+          <p className="mt-3 font-semibold text-zinc-100">{checkpoint.status}</p>
+          <p className="mt-2 text-sm leading-6 text-zinc-400">{checkpoint.detail}</p>
+          {checkpoint.metrics.length > 0 ? (
+            <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {checkpoint.metrics.map(({ label, count }) => (
+                <div key={label} className="rounded-2xl border border-zinc-800 bg-black p-4">
+                  <dt className="text-xs leading-5 text-zinc-400">{label}</dt>
+                  <dd className="mt-2 text-2xl font-semibold text-zinc-100">{count}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          <p className="mt-4 text-xs leading-6 text-zinc-400">{checkpoint.note}</p>
+          <button type="button" onClick={() => setActiveTab("analyze")} className="mt-4 rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-zinc-200 hover:bg-zinc-900">
+            Return to Analyze
+          </button>
+          <p className="mt-3 text-xs text-zinc-500">Internal guidance only. Excluded from delivery exports.</p>
+        </section>
+      ) : null}
 
       <section aria-label={active.label}>
         {activeSection === "delivery"

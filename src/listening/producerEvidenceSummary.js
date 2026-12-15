@@ -46,6 +46,7 @@ export function buildProducerEvidenceSummary({
   };
 
   let current = 0;
+  const currentOutcomeById = new Map();
 
   if (reviewMode === "compare") {
     for (const record of comparisonRecords) {
@@ -60,6 +61,28 @@ export function buildProducerEvidenceSummary({
       if (originalMatch && revisedMatch) {
         current += 1;
         currentOutcomes[record.outcome] += 1;
+        currentOutcomeById.set(record.observationId, record.outcome);
+      }
+    }
+  }
+
+  // Compare independent records without treating either as automatic approval.
+  const comparisonTaskAlignment = reviewMode === "compare" ? {
+    verifiedWithoutCurrentComparison: 0,
+    verifiedWithCurrentReviewOutcome: 0,
+    openWithCurrentImprovedOutcome: 0,
+  } : null;
+
+  if (comparisonTaskAlignment) {
+    for (const task of tasks) {
+      const verified = progressById.get(task.id) === "verified";
+      const outcome = currentOutcomeById.get(task.id);
+      if (verified && !outcome) {
+        comparisonTaskAlignment.verifiedWithoutCurrentComparison += 1;
+      } else if (verified && outcome !== "improved") {
+        comparisonTaskAlignment.verifiedWithCurrentReviewOutcome += 1;
+      } else if (!verified && outcome === "improved") {
+        comparisonTaskAlignment.openWithCurrentImprovedOutcome += 1;
       }
     }
   }
@@ -69,6 +92,7 @@ export function buildProducerEvidenceSummary({
     observationCount: tasks.length,
     recordedProgress,
     recordedOpenTaskCount: tasks.length - recordedProgress.verified,
+    comparisonTaskAlignment,
     comparisons: {
       recorded: comparisonRecords.length,
       current,

@@ -1,5 +1,3 @@
-import { buildProducerWorkflowGuidance } from "./producerWorkflowGuidance.js";
-
 const analysisLabels = {
   complete: "Complete",
   partial: "Comparison incomplete",
@@ -14,13 +12,11 @@ const outcomeLabels = [
   ["inconclusive", "Inconclusive"],
 ];
 
-export default function ProducerIntelligencePanel(props) {
-  const guidance = buildProducerWorkflowGuidance(props);
-
-  if (!guidance.applicable || !guidance.summary) return null;
+export default function ProducerIntelligencePanel({ guidance, reviewMode }) {
+  if (!guidance?.applicable || !guidance.summary) return null;
 
   const summary = guidance.summary;
-  const comparisonMode = props.reviewMode === "compare";
+  const comparisonMode = reviewMode === "compare";
 
   const metrics = [
     ["Confirmed observations", summary.observationCount],
@@ -98,6 +94,29 @@ export default function ProducerIntelligencePanel(props) {
                 <dd className="font-semibold">
                   {summary.comparisons.currentOutcomes[key]}
                 </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+
+      {comparisonMode && guidance.analysisState === "complete" &&
+        !guidance.recordingIntegrityBlocked && summary.comparisonTaskAlignment ? (
+        <div className="rounded-2xl border border-zinc-800 bg-black p-4">
+          <h3 className="text-sm font-semibold">Revision progress and listening evidence</h3>
+          <p className="mt-2 text-xs leading-relaxed text-zinc-400">
+            These counts compare recorded task progress with saved listening
+            outcomes for the matched recording pair. Neither changes the other.
+          </p>
+          <dl className="mt-4 space-y-3 text-sm">
+            {[
+              ["Recorded verified tasks without a current comparison", summary.comparisonTaskAlignment.verifiedWithoutCurrentComparison],
+              ["Recorded verified tasks with an outcome requiring review", summary.comparisonTaskAlignment.verifiedWithCurrentReviewOutcome],
+              ["Open tasks with an improved listening outcome", summary.comparisonTaskAlignment.openWithCurrentImprovedOutcome],
+            ].map(([label, value]) => (
+              <div key={label} className="flex items-center justify-between gap-3">
+                <dt className="text-zinc-400">{label}</dt>
+                <dd className="font-semibold">{value}</dd>
               </div>
             ))}
           </dl>

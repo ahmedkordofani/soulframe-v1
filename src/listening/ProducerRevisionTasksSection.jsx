@@ -1,5 +1,7 @@
-import { buildProducerRevisionTasks } from "./producerRevisionTasks.js";
-import { getProducerRevisionStatus } from "./producerRevisionProgress.js";
+import {
+  buildPrioritizedProducerRevisionTasks,
+  getProducerRevisionStatus,
+} from "./producerRevisionProgress.js";
 
 /**
  * Producer-only presentation of human-confirmed revision tasks.
@@ -12,7 +14,7 @@ export default function ProducerRevisionTasksSection({
   onProgressChange,
   nextAction = null,
 }) {
-  const tasks = buildProducerRevisionTasks(observations);
+  const tasks = buildPrioritizedProducerRevisionTasks(observations, progress);
 
   if (!tasks.length) return null;
 
@@ -39,6 +41,12 @@ export default function ProducerRevisionTasksSection({
       <p className="mt-1 text-xs text-zinc-500">
         Private producer workspace guidance. Not automatically
         included in client-facing reports or exports.
+      </p>
+
+      <p className="mt-2 text-xs text-zinc-400">
+        Open tasks are ordered by your assigned severity, then timestamp.
+        Recorded verified tasks appear last; their relevance to the current
+        recording still requires producer judgement.
       </p>
 
       {nextAction ? (

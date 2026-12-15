@@ -35,33 +35,18 @@ test("Producer Intelligence is connected only to producer report tone", () => {
   );
 });
 
-test("Producer Intelligence receives all current evidence inputs", () => {
+test("Producer Intelligence receives the shared guidance and review mode", () => {
   const element = reportView.match(
     /<ProducerIntelligencePanel\b[\s\S]*?\/>/
   )?.[0];
 
   assert.ok(element);
-
-  const bindings = {
-    projectSession: "projectSession",
-    reviewMode: "reviewMode",
-    observations: "producerObservations",
-    progress: "producerRevisionProgress",
-    verifications: "producerBeforeAfterVerifications",
-    originalMetadata: "draftAudioMetadata",
-    revisedMetadata: "humanizedAudioMetadata",
-    originalUrl: "originalAudioUrl",
-    revisedUrl: "revisedAudioUrl",
-    draftAudioAnalysis: "draftAudioAnalysis",
-    humanizedAudioAnalysis: "humanizedAudioAnalysis",
-  };
-
-  for (const [name, value] of Object.entries(bindings)) {
-    assert.ok(
-      element.includes(`${name}={${value}}`),
-      `Missing evidence binding: ${name}`
-    );
-  }
+  assert.match(element, /guidance=\{producerGuidance\}/);
+  assert.match(element, /reviewMode=\{reviewMode\}/);
+  assert.deepEqual(
+    Array.from(element.matchAll(/\b(\w+)=\{/g), (match) => match[1]),
+    ["guidance", "reviewMode"]
+  );
 
   assert.ok(
     reportView.indexOf("<ProducerIntelligencePanel") <
@@ -69,15 +54,15 @@ test("Producer Intelligence receives all current evidence inputs", () => {
   );
 });
 
-test("panel derives live guidance and suppresses audio-free demo content", () => {
+test("panel presents shared live guidance and suppresses audio-free demo content", () => {
   assert.match(
     panel,
-    /const guidance = buildProducerWorkflowGuidance\(props\);/
+    /function ProducerIntelligencePanel\(\{ guidance, reviewMode \}\)/
   );
 
   assert.match(
     panel,
-    /if \(!guidance\.applicable \|\| !guidance\.summary\) return null;/
+    /if \(!guidance\?\.applicable \|\| !guidance\.summary\) return null;/
   );
 
   assert.match(
@@ -100,7 +85,7 @@ test("panel distinguishes recorded progress from current comparison evidence", (
 
   assert.match(
     panel,
-    /const comparisonMode = props\.reviewMode === "compare";/
+    /const comparisonMode = reviewMode === "compare";/
   );
 
   assert.match(
@@ -132,6 +117,6 @@ test("producer panel remains read-only and preserves approval boundaries", () =>
 
   assert.doesNotMatch(
     panel,
-    /props\.(observations|progress|verifications|originalMetadata|revisedMetadata)\./
+    /buildProducerWorkflowGuidance|props\.(observations|progress|verifications|originalMetadata|revisedMetadata)\./
   );
 });

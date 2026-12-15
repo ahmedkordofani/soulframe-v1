@@ -106,6 +106,28 @@ export function getProducerRevisionStatus(
   )?.status ?? "pending";
 }
 
+/** Private display order only. Recorded progress is not recording-bound. */
+export function buildPrioritizedProducerRevisionTasks(observations, progress = []) {
+  const tasks = buildProducerRevisionTasks(observations);
+  const statusById = new Map(
+    sanitizeProducerRevisionProgress(progress, observations).map(
+      (record) => [record.observationId, record.status]
+    )
+  );
+  const severityRank = { High: 0, Moderate: 1, Low: 2 };
+
+  return tasks.sort((a, b) => {
+    const aVerified = statusById.get(a.id) === "verified";
+    const bVerified = statusById.get(b.id) === "verified";
+    if (aVerified !== bVerified) return Number(aVerified) - Number(bVerified);
+    if (!aVerified) {
+      const bySeverity = severityRank[a.severity] - severityRank[b.severity];
+      if (bySeverity !== 0) return bySeverity;
+    }
+    return a.timestampSeconds - b.timestampSeconds;
+  });
+}
+
 export function updateProducerRevisionProgress(
   progress,
   observations,

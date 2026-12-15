@@ -106,14 +106,30 @@ export function buildProducerWorkflowGuidance({
     }
   }
 
+  const alignment = context.analysisComplete ? summary.comparisonTaskAlignment : null;
+
   if (summary.recordedOpenTaskCount > 0) {
+    const detail = "Check pending, in-progress or needs-review tasks against the relevant audio and update progress yourself.";
+    const improved = alignment?.openWithCurrentImprovedOutcome ?? 0;
     add("review-open-tasks", "Review recorded open revision tasks",
-      "Check pending, in-progress or needs-review tasks against the relevant audio and update progress yourself.");
+      improved > 0
+        ? `${detail} Open tasks with an improved listening outcome for the matched recording pair: ${improved}. Assess progress explicitly.`
+        : detail);
   }
 
   if (summary.recordedProgress.verified > 0) {
+    const detail = "Saved task verification is not bound to recording fingerprints. Confirm its relevance to the current audio.";
+    const missing = alignment?.verifiedWithoutCurrentComparison ?? 0;
+    const review = alignment?.verifiedWithCurrentReviewOutcome ?? 0;
+    const followUp = [];
+    if (missing > 0) {
+      followUp.push(`Recorded verified tasks without a current matched listening comparison: ${missing}.`);
+    }
+    if (review > 0) {
+      followUp.push(`Recorded verified tasks with a matched outcome requiring review: ${review}.`);
+    }
     add("recheck-verified-tasks", "Review recorded verification status",
-      "Saved task verification is not bound to recording fingerprints. Confirm its relevance to the current audio.");
+      [detail, ...followUp].join(" "));
   }
 
   add("producer-approval", "Producer approval required",
