@@ -118,10 +118,10 @@ function AboutSoulFramePanel({ Panel, Button, buildProductSummaryText, downloadT
           </p>
         </article>
         <article className="rounded-3xl border border-zinc-800 bg-black p-6">
-          <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Current Stage</p>
-          <h3 className="mt-3 text-2xl font-semibold text-zinc-100">V5.4 product workspace cleanup</h3>
+          <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Review environment</p>
+          <h3 className="mt-3 text-2xl font-semibold text-zinc-100">Producer-led review workspace</h3>
           <p className="mt-4 text-sm leading-7 text-zinc-400">
-            SoulFrame now opens into a dashboard-first Product workspace. Report, Output and Advanced have clearer focused views; technical tools and the Classic Demo remain available. The underlying audio review is still browser-based, with no production backend yet.
+            SoulFrame supports draft and before/after review, private producer observations, revision tracking and client-safe reporting. Audio stays in your browser. Project metadata saves are explicit, with optional local or configured hosted saving. Listening and approval remain the producer's responsibility.
           </p>
         </article>
       </div>
@@ -137,9 +137,9 @@ function AboutSoulFramePanel({ Panel, Button, buildProductSummaryText, downloadT
 
       <div className="mt-5 rounded-3xl border border-zinc-800 bg-black p-6">
         <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Product Arc</p>
-        <p className="mt-3 text-2xl font-semibold text-zinc-100">Dashboard → Analyze → Report → Output → Advanced</p>
+        <p className="mt-3 text-2xl font-semibold text-zinc-100">Dashboard → Analyze → Report → Output</p>
         <p className="mt-3 text-sm leading-7 text-zinc-400">
-          This is now the V5.3 product arc: give the producer a calm dashboard first, guide analysis in one workspace, turn the review into a cleaner producer/client report, prepare downloadable and share-ready outputs, finish with a human-led delivery check, and keep deeper technical systems available only when needed.
+          Review the project, inspect the audio, decide what to revise, and prepare the relevant report and handoff. Advanced remains optional. Nothing is sent automatically.
         </p>
       </div>
     </Panel>

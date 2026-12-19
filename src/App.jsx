@@ -4877,10 +4877,10 @@ function buildV52PresentationHeroState(projectSession = defaultProjectSession, r
   ];
 
   const proofPoints = [
-    "Browser-safe audio review",
-    "Producer-led humanization",
-    "Client-ready reporting",
-    "Classic Demo preserved",
+    "Browser-local audio review",
+    "Producer-led listening and revisions",
+    "Client-safe report drafts",
+    "Explicit project saves",
   ];
 
   return {
@@ -4888,7 +4888,7 @@ function buildV52PresentationHeroState(projectSession = defaultProjectSession, r
     feature: "Public Beta Presentation Hero",
     eyebrow: "AI Music Humanization Review Tool",
     title: "Turn AI music drafts into clearer human-led revision decisions.",
-    description: "SoulFrame helps producers inspect AI-generated music, identify what feels synthetic or unfinished, and prepare clearer notes for the next humanization pass.",
+    description: "SoulFrame surfaces measurable audio facts and listening clues so producers can decide what to revise and prepare notes for the next humanization pass.",
     projectLine: dashboard.headline,
     readinessLine: `${handoff.readinessScore}/100 layout readiness`,
     heroActions,
@@ -5027,7 +5027,6 @@ function V52PublicDemoScenarioCards({ applyDemoPreset, setActiveTab }) {
 function buildV52PublicBetaValueStrip(projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
   const reportControl = buildV42ReportControlCenter(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
-  const handoff = buildV51LayoutRefactorHandoff(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
 
   const valueCards = [
     {
@@ -5037,26 +5036,26 @@ function buildV52PublicBetaValueStrip(projectSession = defaultProjectSession, re
     },
     {
       label: "Privacy",
-      value: "Browser-safe demo",
-      detail: "The public prototype keeps audio inspection local and does not upload files to a server.",
+      value: "Browser-local audio",
+      detail: "Audio is inspected in the browser. Audio files are not uploaded; project metadata saves are explicit.",
     },
     {
       label: "Workflow",
       value: "Draft → Report → Output",
-      detail: "The product now guides users from analysis into a practical handoff path.",
+      detail: "Use the review findings and producer listening to prepare the next revision or handoff.",
     },
     {
       label: "Readiness",
-      value: activeAnalysis && activeAnalysis.status === "Ready" ? reportControl.statusLabel : "Demo-ready",
-      detail: activeAnalysis && activeAnalysis.status === "Ready" ? reportControl.nextMove : `${handoff.readinessScore}/100 layout readiness for public beta presentation.`,
+      value: activeAnalysis && activeAnalysis.status === "Ready" ? reportControl.statusLabel : "Audio checks pending",
+      detail: activeAnalysis && activeAnalysis.status === "Ready" ? reportControl.nextMove : "Inspect the recording and listen critically before choosing a revision or delivery next step.",
     },
   ];
 
   return {
     version: "v5.2",
     feature: "Public Beta Value Strip",
-    headline: "A clearer first impression for visitors.",
-    description: "The value strip explains who SoulFrame is for, how the demo behaves, and what the product helps users prepare.",
+    headline: "Tools that support your ear.",
+    description: "Measured audio facts, listening notes and producer decisions support the humanization process.",
     valueCards,
     presentationShift: "This makes the top of the product feel more like a public beta landing experience and less like a developer demo.",
   };
@@ -5096,7 +5095,7 @@ function buildV52PublicBetaWorkflowPreview(projectSession = defaultProjectSessio
       number: "02",
       label: "Analyze",
       title: "Inspect the audio",
-      description: "Use intake, upload, metadata, waveform, and audio health to understand what the draft needs.",
+      description: "Set up the project and inspect metadata, waveform and audio health to identify what to listen for.",
       targetTab: "analyze",
     },
     {
@@ -5118,11 +5117,11 @@ function buildV52PublicBetaWorkflowPreview(projectSession = defaultProjectSessio
   return {
     version: "v5.2",
     feature: "Public Beta Workflow Preview",
-    headline: "A simple walkthrough of how SoulFrame works.",
-    description: "This visitor-friendly workflow preview explains the product journey before someone reaches the more detailed workspace panels.",
+    headline: "A producer-led review workflow.",
+    description: "Choose the workspace that supports the current review. Producers decide when to revise or prepare a handoff.",
     workflowSteps,
     optionalArea: shell.tabs.find((tab) => tab.id === "advanced")?.label || "Advanced",
-    optionalNote: "Advanced remains available for deeper architecture, product planning, backend/API notes, and technical explainability.",
+    optionalNote: "Advanced keeps technical references and historical development materials available when needed.",
     presentationShift: "The app now communicates the product flow visually before asking visitors to understand the full interface.",
   };
 }
@@ -7497,17 +7496,19 @@ function buildProductSummaryText() {
     "Humanize sound. Bring soul back into music. Use AI as a tool, not a replacement.",
     "",
     "Core workflow:",
-    "Review → Decide → Export → Send → Revise",
+    "Review → Listen → Decide → Revise → Export",
     "",
     "What it does:",
-    "- Upload and inspect AI-generated music drafts",
+    "- Load and inspect AI-generated drafts and humanized edits locally",
     "- Read waveform, metadata, audio health, brightness, and texture movement",
-    "- Generate early artifact clues and humanization priorities",
+    "- Surface heuristic artifact clues and listening priorities for producer assessment",
     "- Create producer action plans and client-safe summaries",
     "- Export reports, client plans, revision checklists, and project summaries",
     "",
-    "Current stage:",
-    "V6.1.1 optional hosted email-code sign-in (no cloud project sync), alongside the V6.1.0 owner-scoped schema design and V6.0.9 local-only deployment guard, owner access, request hardening, and protected project backups: the local API supports explicit metadata-only project saving, loading, updating and deleting, with V5.4 architecture underneath: focused Dashboard, Analyze, Report, Output and Advanced workspaces; lazy-loaded Classic Demo and secondary pages; extracted audio analysis, report builders and session storage; browser-local report exports; automated regression tests and CI. The API is local-only and saves metadata only when called explicitly; browser projects are not automatically synced, and there are no hosted reports, cloud storage, or production backend services.",
+    "Current capabilities:",
+    "Audio inspection runs in the browser; no audio is uploaded. Project metadata saves are explicit. Browser-local saves, an optional local API, and configured hosted sign-in with owner-scoped project metadata saving are supported. Projects are not automatically synced.",
+    "Draft and before/after reviews support private listening observations, revision progress and producer-confirmed comparisons. Technical checks and listening clues support producer judgement; they do not establish musical quality or approve delivery. Nothing is sent automatically.",
+    "The Dashboard, Analyze, Report and Output workspaces support an informed, human-led review. Advanced and the Classic Demo remain accessible.",
   ].join(newline);
 }
 
@@ -8013,26 +8014,27 @@ export default function SoulFrameDraftReviewV2() {
   return (
     <main className="min-h-screen bg-black px-4 py-8 text-white md:px-8">
       <div className="mx-auto max-w-7xl space-y-8">
-        <header className="rounded-[2rem] border border-zinc-800 bg-zinc-950 p-6 shadow-2xl md:p-8">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="flex flex-wrap items-center gap-3">
-                <p className="text-sm font-semibold uppercase tracking-[0.3em] text-zinc-500">SoulFrame</p>
-                <span className="rounded-full border border-zinc-800 bg-black px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">V6.1.1 Hosted Identity</span>
+        <header className="rounded-3xl border border-zinc-800 bg-zinc-950 p-5 md:p-6">
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-zinc-400">SoulFrame</p>
+                <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">AI Music Humanization Review Tool</h1>
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">Review AI-generated music, plan human-led revisions, and prepare client updates.</p>
               </div>
-              <h1 className="mt-3 max-w-4xl text-4xl font-bold tracking-tight text-white md:text-6xl">AI Music Humanization Review Tool</h1>
-              <p className="mt-4 max-w-3xl text-base leading-7 text-zinc-400">Upload an AI draft, preview the audio, map the humanization priorities, and generate a clean client update from the review.</p>
-              <BackendStatus />
+              <div className="min-w-0 lg:max-w-sm">
+                <BackendStatus />
+              </div>
             </div>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <Button className={view === "product" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("product")}>Product</Button>
-              <Button className={view === "demo" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("demo")}>Classic Demo</Button>
-              <Button className={view === "database" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("database")}>Artifact Database</Button>
-              <Button className={view === "about" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("about")}>About</Button>
-              <Button className={view === "walkthrough" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("walkthrough")}>Walkthrough</Button>
-              <Button className={view === "how" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("how")}>How It Works</Button>
-              <Button className={view === "share" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("share")}>Share</Button>
-            </div>
+            <nav aria-label="SoulFrame navigation" className="flex flex-wrap gap-2 border-t border-zinc-800 pt-4">
+              <Button aria-current={view === "product" ? "page" : undefined} className={view === "product" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("product")}>Product</Button>
+              <Button aria-current={view === "demo" ? "page" : undefined} className={view === "demo" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("demo")}>Classic Demo</Button>
+              <Button aria-current={view === "database" ? "page" : undefined} className={view === "database" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("database")}>Artifact Database</Button>
+              <Button aria-current={view === "about" ? "page" : undefined} className={view === "about" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("about")}>About</Button>
+              <Button aria-current={view === "walkthrough" ? "page" : undefined} className={view === "walkthrough" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("walkthrough")}>Walkthrough</Button>
+              <Button aria-current={view === "how" ? "page" : undefined} className={view === "how" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("how")}>How It Works</Button>
+              <Button aria-current={view === "share" ? "page" : undefined} className={view === "share" ? "bg-white text-black hover:bg-zinc-200" : "border border-zinc-800 bg-black text-zinc-200 hover:bg-zinc-900"} onClick={() => setView("share")}>Share</Button>
+            </nav>
           </div>
         </header>
         <ErrorBoundary>

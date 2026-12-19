@@ -25,14 +25,8 @@ export function V52PublicBetaPresentationHero({ hero, setActiveTab }) {
         </div>
 
         <div className="rounded-[1.75rem] border border-zinc-800 bg-zinc-950 p-6">
-          <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">Public Beta Snapshot</p>
+          <p className="text-xs uppercase tracking-[0.3em] text-zinc-400">Review snapshot</p>
           <h2 className="mt-4 text-2xl font-semibold text-zinc-100">{hero.projectLine}</h2>
-          <p className="mt-3 text-sm leading-6 text-zinc-500">{hero.presentationShift}</p>
-
-          <div className="mt-5 rounded-2xl border border-zinc-800 bg-black p-4">
-            <p className="text-xs uppercase tracking-[0.25em] text-zinc-600">Layout Readiness</p>
-            <p className="mt-2 text-lg font-semibold text-zinc-100">{hero.readinessLine}</p>
-          </div>
 
           <div className="mt-5 grid grid-cols-1 gap-2">
             {hero.proofPoints.map((point) => (
@@ -54,10 +48,7 @@ export function V52PublicBetaValueStrip({ strip }) {
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">Why SoulFrame</p>
           <h2 className="mt-2 text-2xl font-semibold text-zinc-100">{strip.headline}</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-500">{strip.description}</p>
-        </div>
-        <div className="rounded-2xl border border-zinc-800 bg-black px-4 py-3 text-sm text-zinc-400">
-          V5.2.3: <span className="font-semibold text-zinc-100">Value Strip</span>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">{strip.description}</p>
         </div>
       </div>
 
@@ -66,7 +57,7 @@ export function V52PublicBetaValueStrip({ strip }) {
           <article key={card.label} className="rounded-3xl border border-zinc-800 bg-black p-5">
             <p className="text-xs uppercase tracking-[0.25em] text-zinc-600">{card.label}</p>
             <h3 className="mt-3 text-lg font-semibold text-zinc-100">{card.value}</h3>
-            <p className="mt-3 text-xs leading-5 text-zinc-500">{card.detail}</p>
+            <p className="mt-3 text-xs leading-5 text-zinc-400">{card.detail}</p>
           </article>
         ))}
       </div>
@@ -81,10 +72,7 @@ export function V52PublicBetaWorkflowPreview({ preview, setActiveTab }) {
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">How It Works</p>
           <h2 className="mt-2 text-2xl font-semibold text-zinc-100">{preview.headline}</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-500">{preview.description}</p>
-        </div>
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-400">
-          V5.2.4: <span className="font-semibold text-zinc-100">Workflow Preview</span>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-400">{preview.description}</p>
         </div>
       </div>
 
@@ -108,7 +96,6 @@ export function V52PublicBetaWorkflowPreview({ preview, setActiveTab }) {
       <div className="mt-4 rounded-3xl border border-zinc-800 bg-zinc-950 p-5">
         <p className="text-xs uppercase tracking-[0.25em] text-zinc-600">Optional: {preview.optionalArea}</p>
         <p className="mt-3 text-sm leading-6 text-zinc-400">{preview.optionalNote}</p>
-        <p className="mt-2 text-xs leading-5 text-zinc-600">{preview.presentationShift}</p>
       </div>
     </section>
   );
@@ -132,7 +119,7 @@ export function V51FocusedWorkspaceHeader({ header }) {
   );
 }
 
-export function V51WorkspaceProgressRail({ rail, setActiveTab }) {
+export function V51WorkspaceProgressRail({ rail, tabs = [], setActiveTab }) {
   return (
     <div className="mt-4 rounded-3xl border border-zinc-800 bg-black p-5">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -161,20 +148,32 @@ export function V51WorkspaceProgressRail({ rail, setActiveTab }) {
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-5">
-        {rail.orderedTabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`rounded-2xl border p-4 text-left transition ${tab.isCurrent ? "border-white bg-white text-black" : tab.completed ? "border-zinc-700 bg-zinc-900 text-zinc-100" : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:bg-zinc-900"}`}
-          >
-            <p className={`text-xs uppercase tracking-[0.22em] ${tab.isCurrent ? "text-zinc-700" : "text-zinc-600"}`}>{tab.status}</p>
-            <h4 className="mt-2 text-sm font-semibold">{tab.label}</h4>
-            <p className={`mt-2 text-xs leading-5 ${tab.isCurrent ? "text-zinc-700" : "text-zinc-500"}`}>{tab.purpose}</p>
-          </button>
-        ))}
-      </div>
+      <nav aria-label="Review workspace" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+        {rail.orderedTabs.map((tab) => {
+          const shellTab = tabs.find((item) => item.id === tab.id);
+          const status = tab.completed
+            ? "Audio checked"
+            : tab.optional
+              ? "Optional"
+              : tab.isCurrent && shellTab
+                ? getWorkspaceAvailabilityLabel(shellTab)
+                : tab.status;
+
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-current={tab.isCurrent ? "step" : undefined}
+              onClick={() => setActiveTab(tab.id)}
+              className={`min-w-0 rounded-2xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200 ${tab.isCurrent ? "border-white bg-white text-black" : tab.completed ? "border-zinc-700 bg-zinc-900 text-zinc-100" : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-900"}`}
+            >
+              <p className={`text-xs ${tab.isCurrent ? "text-zinc-700" : "text-zinc-400"}`}>{status}</p>
+              <h3 className="mt-1 text-sm font-semibold">{tab.label}</h3>
+              <p className={`mt-2 text-xs leading-5 ${tab.isCurrent ? "text-zinc-700" : "text-zinc-400"}`}>{tab.purpose}</p>
+            </button>
+          );
+        })}
+      </nav>
     </div>
   );
 }
@@ -209,37 +208,23 @@ export function V51ProductWorkspace({
 
   return (
     <div className="space-y-6">
-      <V52PublicBetaPresentationHero hero={hero} setActiveTab={setActiveTab} />
-      <V52PublicBetaValueStrip strip={valueStrip} />
-      <V52PublicBetaWorkflowPreview preview={workflowPreview} setActiveTab={setActiveTab} />
+      <details className="rounded-3xl border border-zinc-800 bg-zinc-950 p-4">
+        <summary className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
+          SoulFrame introduction and workflow guide
+        </summary>
+        <div className="mt-4 space-y-6">
+          <V52PublicBetaPresentationHero hero={hero} setActiveTab={setActiveTab} />
+          <V52PublicBetaValueStrip strip={valueStrip} />
+          <V52PublicBetaWorkflowPreview preview={workflowPreview} setActiveTab={setActiveTab} />
+        </div>
+      </details>
 
       <ShellPanel
         title="Music Review Workspace"
         subtitle="Navigate your music review from the original draft to a clear report and client handoff."
         action={<div className="rounded-2xl border border-zinc-800 bg-black px-4 py-3 text-sm text-zinc-300">Guided <span className="font-semibold text-zinc-100">Review</span></div>}
       >
-        <div className="rounded-3xl border border-zinc-800 bg-black p-5">
-          <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Review Journey</p>
-          <h3 className="mt-3 text-2xl font-semibold text-zinc-100">Organise your draft, inspect audio checks, and prepare an informed report.</h3>
-          <p className="mt-3 text-sm leading-6 text-zinc-400">Focus on the review first. Open deeper tools only when you need them.</p>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-5">
-          {shell.tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-3xl border p-4 text-left transition ${activeTab === tab.id ? "border-white bg-white text-black" : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-900"}`}
-            >
-              <p className="text-xs uppercase tracking-[0.22em] opacity-70">{getWorkspaceAvailabilityLabel(tab)}</p>
-              <h3 className="mt-2 font-semibold">{tab.label}</h3>
-              <p className={`mt-2 text-xs leading-5 ${activeTab === tab.id ? "text-zinc-700" : "text-zinc-500"}`}>{tab.purpose}</p>
-            </button>
-          ))}
-        </div>
-
-        <V51WorkspaceProgressRail rail={rail} setActiveTab={setActiveTab} />
+        <V51WorkspaceProgressRail rail={rail} tabs={shell.tabs} setActiveTab={setActiveTab} />
       </ShellPanel>
 
       <div className="space-y-6">

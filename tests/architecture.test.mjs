@@ -41,9 +41,18 @@ test("secondary views and Classic Demo remain lazy-loaded", () => {
   assert.match(app, /React\.Suspense/);
 });
 
-test("V6.1.1 version and product summary are in sync", () => {
-  assert.match(app, /V6\.1\.1 Hosted Identity/);
-  assert.match(app, /V6\.1\.1 optional hosted email-code sign-in \(no cloud project sync\), alongside the V6\.1\.0 owner-scoped schema design and V6\.0\.9 local-only deployment guard/);
+test("product navigation and summary describe actual capabilities and boundaries", () => {
+  assert.match(app, /<nav aria-label="SoulFrame navigation"/);
+  assert.match(app, /<BackendStatus\s*\/>/);
+  assert.match(app, /<HostedIdentityPanel\b/);
+  const summary = app.match(/function buildProductSummaryText\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+  assert.ok(summary);
+  assert.match(summary, /Audio inspection runs in the browser; no audio is uploaded\./);
+  assert.match(summary, /Project metadata saves are explicit/);
+  assert.match(summary, /configured hosted sign-in with owner-scoped project metadata saving/);
+  assert.match(summary, /producer judgement/);
+  assert.match(summary, /Nothing is sent automatically/);
+  assert.doesNotMatch(summary, /no cloud project sync|V6\.1\.1|no production backend services/i);
   assert.doesNotMatch(app, /V5\.4\.9 Integration QA/);
 });
 
