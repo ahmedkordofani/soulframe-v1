@@ -209,12 +209,12 @@ const beforeAfterReport = {
 };
 
 const artifactDatabase = [
-  { name: "Metallic Resonance", category: "Vocal Realism", severity: "High", description: "A robotic upper-mid or high-frequency sheen that makes the vocal sound synthetic.", fix: "Resonance reduction, warmth layering, subtle saturation, and phrase automation." },
-  { name: "Vocal Cracking", category: "Vocal Stability", severity: "High", description: "Broken transitions, fractured sustains, or glitch-like movement in AI vocals.", fix: "Manual repair, phrase replacement, spectral smoothing, or cleaner vocal layering." },
-  { name: "Artificial Shimmer", category: "Instrument Realism", severity: "Moderate", description: "Overly glossy digital brightness in instrumental stems.", fix: "Harmonic softening, analog coloration, EQ rebalancing, and transient reshaping." },
-  { name: "Buzzing Residue", category: "Audio Stability", severity: "Moderate", description: "Low-level digital distortion or AI residue embedded in stems.", fix: "Spectral cleanup, denoising, stem replacement, or selective masking." },
-  { name: "Repetition Syndrome", category: "Arrangement Logic", severity: "Moderate", description: "Phrases repeat too mechanically without enough human variation or development.", fix: "Add fills, articulation changes, timing variation, or new counter-melodies." },
-  { name: "Waveform Instability", category: "Audio Stability", severity: "Moderate", description: "Unnatural energy spikes, unstable density, or inconsistent waveform behavior.", fix: "Gain riding, compression balancing, transient repair, and stem cleanup." },
+  { name: "Metallic Resonance", category: "Vocal Realism", severity: "High", description: "A vocal has a hard, metallic or robotic edge that distracts from the performance.", fix: "Listen for the affected words. Try gently softening the harsh sound with EQ, or repairing or replacing the phrase. Keep intentional brightness." },
+  { name: "Vocal Cracking", category: "Vocal Stability", severity: "High", description: "A vocal breaks, jumps, stutters or glitches between notes or words.", fix: "Try repairing or replacing the affected phrase. Keep expressive vocal cracks when they serve the performance." },
+  { name: "Artificial Shimmer", category: "Instrument Realism", severity: "Moderate", description: "An instrument has a glassy or fizzy brightness that feels out of place.", fix: "Try gently softening the bright sound, adjusting its level or replacing the affected layer. Preserve brightness that suits the arrangement." },
+  { name: "Buzzing Residue", category: "Audio Stability", severity: "Moderate", description: "An unwanted buzz or fuzzy sound sits underneath the music.", fix: "Find the affected sound and try cleaning, reducing or replacing it. Leave intentional distortion intact." },
+  { name: "Repetition Syndrome", category: "Arrangement Logic", severity: "Moderate", description: "A phrase or rhythm repeats in a way that feels mechanical rather than intentional.", fix: "If the repetition distracts from the music, try small changes in timing, notes, dynamics or the arrangement. Keep repetition that supports the song." },
+  { name: "Waveform Instability", category: "Audio Stability", severity: "Moderate", description: "Sudden changes in loudness or energy sound uneven or distracting. Waveform changes alone do not prove a problem.", fix: "Listen for the affected moment. Try adjusting its level or repairing the sound, while preserving intentional dynamics." },
 ];
 
 
@@ -1623,9 +1623,9 @@ function WaveformPreview({ src, label }) {
   );
 }
 
-function AudioHealthCheck({ analysis, label }) {
-  if (!analysis) return null;
-  const rows = analysis.status === "Ready"
+function AudioHealthCheck({ analysis, label, detailsLabel, children }) {
+  if (!analysis && !children) return null;
+  const rows = !analysis ? [] : analysis.status === "Ready"
     ? [
         { label: "Decoded Peak Level", value: analysis.peakDb },
         { label: "Decoded Clipping Risk", value: analysis.clippingRisk },
@@ -1639,11 +1639,22 @@ function AudioHealthCheck({ analysis, label }) {
       ]
     : [{ label: "Status", value: analysis.status }];
 
-  const technicalNotes = getTechnicalFormatNotes(analysis);
+  const technicalNotes = analysis ? getTechnicalFormatNotes(analysis) : [];
 
   return (
     <div className="space-y-4">
-      <InfoGrid title={label} rows={rows} />
+      {analysis ? (
+        analysis.status === "Ready" ? (
+          <div className="space-y-2">
+            <p className="text-sm text-zinc-300">Audio checked. Listen before deciding what to change.</p>
+            {analysis.clippingRisk && !/^low$/i.test(analysis.clippingRisk) ? (
+              <p className="text-sm text-zinc-300">Decoded clipping risk: {analysis.clippingRisk}</p>
+            ) : null}
+          </div>
+        ) : (
+          <InfoGrid title={label} rows={rows} />
+        )
+      ) : null}
       {technicalNotes.length ? (
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4">
           <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
@@ -1662,6 +1673,17 @@ function AudioHealthCheck({ analysis, label }) {
             ))}
           </div>
         </div>
+      ) : null}
+      {analysis?.status === "Ready" || children ? (
+        <details className="rounded-2xl border border-zinc-800 bg-black p-3">
+          <summary className="cursor-pointer rounded-xl px-2 py-2 text-sm font-semibold text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
+            {detailsLabel}
+          </summary>
+          <div className="mt-3 space-y-4">
+            {analysis?.status === "Ready" ? <InfoGrid title={label} rows={rows} /> : null}
+            {children}
+          </div>
+        </details>
       ) : null}
     </div>
   );
@@ -7416,28 +7438,19 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
           ) : (
             <div className="rounded-3xl border border-zinc-800 bg-black p-5">
               <p className="text-sm font-semibold text-zinc-200">
-                Evidence-based project assessment
+                Listen, then decide
               </p>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Review the available audio measurements, signal-based indicators and producer-confirmed listening evidence below. No automated musical authenticity score is assigned.
+                Start with what you hear. Use the listening prompts to identify what gets in the way of the music, and open the technical details when you need supporting evidence. No automated musical authenticity score is assigned.
               </p>
             </div>
           )}
         </CardContent>
       </Card>
 
-      <AudioFactsSummary draftMetadata={draftAudioMetadata} humanizedMetadata={humanizedAudioMetadata} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      <BeforeAfterComparisonSummary draftMetadata={draftAudioMetadata} humanizedMetadata={humanizedAudioMetadata} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      <ArtifactCluePanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <ListeningFocusPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      {reportTone === "producer" ? (
-        <ProducerIntelligencePanel
-          guidance={producerGuidance}
-          reviewMode={reviewMode}
-        />
-      ) : null}
-
-      {reportTone === "producer" ? <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} /> : null}
+      <ArtifactCluePanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+      {reportTone === "producer" ? <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} artifactReference={artifactDatabase} /> : null}
       {reportTone === "producer" && reviewMode === "compare" ? (
         <ProducerBeforeAfterVerificationPanel
           reviewMode={reviewMode}
@@ -7450,10 +7463,25 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
           onVerificationChange={onProducerBeforeAfterVerificationChange}
         />
       ) : null}
-      <HumanizationPriorityPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+      {reportTone === "producer" ? (
+        <ProducerIntelligencePanel
+          guidance={producerGuidance}
+          reviewMode={reviewMode}
+        />
+      ) : null}
       <SectionReviewNotesPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
       <HumanizationActionPlanPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} producerObservations={producerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={onProducerRevisionProgressChange} reportTone={reportTone} producerNextAction={producerNextAction} />
-      <HumanizationDeltaPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+      <details className="rounded-3xl border border-zinc-800 bg-zinc-950 p-4">
+        <summary className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
+          Audio measurements and technical estimates
+        </summary>
+        <div className="mt-4 space-y-6">
+          <AudioFactsSummary draftMetadata={draftAudioMetadata} humanizedMetadata={humanizedAudioMetadata} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+          <BeforeAfterComparisonSummary draftMetadata={draftAudioMetadata} humanizedMetadata={humanizedAudioMetadata} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+          <HumanizationPriorityPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+          <HumanizationDeltaPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+        </div>
+      </details>
       <SessionSummaryCard projectSession={projectSession} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} selectedPreset={selectedPreset} />
       <RevisionChecklistPanel projectSession={projectSession} report={report} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} reviewMode={reviewMode} producerObservations={producerObservations} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={onProducerRevisionProgressChange} reportTone={reportTone} producerNextAction={producerNextAction} />
       <DeliveryChecklist draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} projectSession={projectSession} />
@@ -7520,17 +7548,31 @@ function ReviewSetupPanel({ reviewMode, setReviewMode, draftFile, humanizedFile,
   return (
     <Card className="lg:col-span-1">
       <CardContent className="space-y-6 p-6">
-        <div><h2 className="flex items-center gap-2 text-xl font-semibold"><Icon>〰</Icon>{reviewMode === "compare" ? "Before / After Review" : "New Draft Review"}</h2><p className="mt-2 text-sm text-zinc-400">{reviewMode === "compare" ? "Compare the original AI draft against your humanized edit." : "Start with one AI-generated draft and identify what needs to be humanized first."}</p></div>
+        <div><h2 className="flex items-center gap-2 text-xl font-semibold"><Icon>〰</Icon>{reviewMode === "compare" ? "Before / After Review" : "New Draft Review"}</h2><p className="mt-2 text-sm text-zinc-400">{reviewMode === "compare" ? "Use this optional review after making edits. Listen to both versions to decide whether your changes helped." : "Start with one AI draft. Listen for what gets in the way of the music, then decide what to change."}</p></div>
         <div className="grid grid-cols-2 gap-3"><button type="button" className={`rounded-2xl border p-4 text-left text-sm ${reviewMode === "draft" ? "border-white bg-zinc-900 text-white" : "border-zinc-800 bg-black text-zinc-400"}`} onClick={() => setReviewMode("draft")}>Draft Review</button><button type="button" className={`rounded-2xl border p-4 text-left text-sm ${reviewMode === "compare" ? "border-white bg-zinc-900 text-white" : "border-zinc-800 bg-black text-zinc-400"}`} onClick={() => setReviewMode("compare")}>Before / After</button></div>
-        <UploadBox fileName={draftFile} onFileChange={handleDraftFileChange} title="Upload Original AI Draft" description="Upload the raw AI-generated track before humanization." />
+        <UploadBox fileName={draftFile} onFileChange={handleDraftFileChange} title="Upload Original AI Draft" description="Add the original track you want to work on." />
         <AudioPreview src={draftAudioUrl} label="Original AI Draft Preview" />
         <WaveformPreview src={draftAudioUrl} label="Original AI Draft Waveform" />
-        <AudioHealthCheck analysis={draftAudioAnalysis} label="Original AI Draft Health Check" />
-        <AudioMetadata metadata={draftAudioMetadata} label="Original AI Draft Metadata" />
-        {reviewMode === "compare" ? <><UploadBox fileName={humanizedFile} onFileChange={handleHumanizedFileChange} title="Upload Humanized Edit" description="Upload your edited version so SoulFrame can compare what improved and what still needs work." /><AudioPreview src={humanizedAudioUrl} label="Humanized Edit Preview" /><WaveformPreview src={humanizedAudioUrl} label="Humanized Edit Waveform" /><AudioHealthCheck analysis={humanizedAudioAnalysis} label="Humanized Edit Health Check" /><AudioMetadata metadata={humanizedAudioMetadata} label="Humanized Edit Metadata" /></> : null}
-        {reviewMode === "draft" ? <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4"><label htmlFor="preset-select" className="block text-sm font-semibold text-zinc-100">Sample Report Type</label><select id="preset-select" value={selectedPreset} onChange={(event) => setSelectedPreset(event.target.value)} className="mt-3 w-full rounded-xl border border-zinc-800 bg-black p-3 text-sm text-zinc-200 outline-none focus:ring-2 focus:ring-zinc-500">{Object.entries(draftReports).map(([key, report]) => <option key={key} value={key}>{report.name}</option>)}</select></div> : <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-300"><span className="block font-semibold text-zinc-100">Comparison Mode</span><span className="mt-2 block text-zinc-400">SoulFrame compares measured audio properties and signal-based indicators between recordings. Musical changes require producer listening and assessment.</span></div>}
+        <AudioHealthCheck analysis={draftAudioAnalysis} label="Original AI Draft Health Check" detailsLabel="Original recording details">
+          {draftAudioMetadata ? <AudioMetadata metadata={draftAudioMetadata} label="Original AI Draft Metadata" /> : null}
+        </AudioHealthCheck>
+        {reviewMode === "compare" ? (
+          <>
+            <UploadBox fileName={humanizedFile} onFileChange={handleHumanizedFileChange} title="Upload Humanized Edit" description="Add your revised version after making changes." />
+            <AudioPreview src={humanizedAudioUrl} label="Humanized Edit Preview" />
+            <WaveformPreview src={humanizedAudioUrl} label="Humanized Edit Waveform" />
+            <AudioHealthCheck analysis={humanizedAudioAnalysis} label="Humanized Edit Health Check" detailsLabel="Revised recording details">
+              {humanizedAudioMetadata ? <AudioMetadata metadata={humanizedAudioMetadata} label="Humanized Edit Metadata" /> : null}
+            </AudioHealthCheck>
+          </>
+        ) : null}
+        {reviewMode === "draft" ? <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4"><label htmlFor="preset-select" className="block text-sm font-semibold text-zinc-100">Sample Report Type</label><select id="preset-select" value={selectedPreset} onChange={(event) => setSelectedPreset(event.target.value)} className="mt-3 w-full rounded-xl border border-zinc-800 bg-black p-3 text-sm text-zinc-200 outline-none focus:ring-2 focus:ring-zinc-500">{Object.entries(draftReports).map(([key, report]) => <option key={key} value={key}>{report.name}</option>)}</select></div> : <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-300"><span className="block font-semibold text-zinc-100">Comparison Mode</span><span className="mt-2 block text-zinc-400">Compare the moments you changed. Did the edit sound more natural while keeping the original musical intent? Measurements can support listening but cannot establish musical improvement.</span></div>}
         <Button className="w-full bg-white py-6 text-black hover:bg-zinc-200" onClick={handleRunAnalysis}>{reviewMode === "compare" ? "Run Before / After Review" : "Run Draft Review"}</Button>
-        <div className="rounded-2xl border border-zinc-800 bg-black p-3 text-xs text-zinc-400">Evidence-based technical review. Uploaded audio provides browser-decoded measurements and signal-based heuristics. Demo presets contain illustrative musical assessments. Producer listening is required to establish musical findings. Audio preview, metadata, waveform, health check, spectral texture proxies, early artifact clues, producer listening focus, humanization priority score, section-by-section review notes, humanization action plan, client action plan export, client-safe summary copy, revision checklist generator, producer/client-safe note toggle, before/after technical indicator changes, session summary card, copy session summary, error boundary protection, producer/client report export modes, demo mode presets, quick start guide, demo launcher presets, demo readiness banner, public demo notice, demo use cases panel, public launch checklist, public demo stats, release notes panel, roadmap preview, header version badge, share links panel, public footer links, neutral public demo naming, save demo preset as project, product summary export, client update export, searchable saved projects, import/export backup, and local session save: <span className="text-zinc-100">enabled</span>. Self-tests: <span className={testsPassed ? "text-zinc-100" : "text-red-300"}>{testsPassed ? "passed" : "failed"}</span>.</div>
+        <div className="text-xs leading-5 text-zinc-400">
+          <p>Demo presets contain illustrative musical assessments.</p>
+          <p>Your browser measures uploaded audio locally and uses estimates to suggest what to listen for. Producer listening is required to establish musical findings.</p>
+          {!testsPassed ? <p role="alert" className="mt-2 text-red-300">Self-tests failed. Please investigate before relying on the review.</p> : null}
+        </div>
       </CardContent>
     </Card>
   );

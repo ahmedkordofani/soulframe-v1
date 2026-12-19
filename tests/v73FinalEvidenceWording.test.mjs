@@ -148,8 +148,21 @@ test("report heading and comparison description remain evidence-neutral", () => 
     "summarize what improved"
   ));
 
-  assert.ok(app.includes(
-    "Musical changes require producer listening and assessment."
+  const reviewSetup = app.match(
+    /^function ReviewSetupPanel\([^\r\n]*\{[\s\S]*?^\}[ \t]*\r?$/m
+  )?.[0];
+  assert.ok(reviewSetup, "ReviewSetupPanel not found");
+
+  assert.ok(reviewSetup.includes(
+    "Use this optional review after making edits. Listen to both versions to decide whether your changes helped."
+  ));
+
+  assert.ok(reviewSetup.includes(
+    "Measurements can support listening but cannot establish musical improvement."
+  ));
+
+  assert.ok(!reviewSetup.includes(
+    "compare what improved"
   ));
 
   assert.ok(audio.includes(
@@ -158,15 +171,20 @@ test("report heading and comparison description remain evidence-neutral", () => 
 });
 
 test("review disclosure distinguishes real measurements from demo assessments", () => {
-  assert.ok(app.includes(
-    "Uploaded audio provides browser-decoded measurements and signal-based heuristics."
+  const reviewSetup = app.match(
+    /^function ReviewSetupPanel\([^\r\n]*\{[\s\S]*?^\}[ \t]*\r?$/m
+  )?.[0];
+  assert.ok(reviewSetup, "ReviewSetupPanel not found");
+
+  assert.ok(reviewSetup.includes(
+    "Your browser measures uploaded audio locally and uses estimates to suggest what to listen for."
   ));
 
-  assert.ok(app.includes(
+  assert.ok(reviewSetup.includes(
     "Demo presets contain illustrative musical assessments."
   ));
 
-  assert.ok(app.includes(
+  assert.ok(reviewSetup.includes(
     "Producer listening is required to establish musical findings."
   ));
 
@@ -174,7 +192,8 @@ test("review disclosure distinguishes real measurements from demo assessments", 
     "Prototype mode: simulated analysis."
   ));
 
-  assert.ok(app.includes(
-    '{testsPassed ? "passed" : "failed"}'
-  ));
+  assert.match(
+    reviewSetup,
+    /\{!testsPassed\s*\?\s*<p role="alert"[^>]*>Self-tests failed\. Please investigate before relying on the review\.<\/p>\s*:\s*null\}/
+  );
 });

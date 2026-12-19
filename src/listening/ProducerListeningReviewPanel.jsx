@@ -8,6 +8,7 @@ import {
 export default function ProducerListeningReviewPanel({
   observations = [],
   onChange,
+  artifactReference = [],
 }) {
   const [timestamp, setTimestamp] = useState("");
   const [category, setCategory] = useState("Vocals");
@@ -78,6 +79,29 @@ export default function ProducerListeningReviewPanel({
         Document issues you personally hear. Automated suggestions are
         not confirmed findings.
       </p>
+
+      {Array.isArray(artifactReference) && artifactReference.length > 0 ? (
+        <details className="mt-4 rounded-2xl border border-zinc-800 bg-black p-4">
+          <summary className="cursor-pointer rounded-lg text-sm font-semibold text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
+            Not sure what to listen for? Common AI music artifacts
+          </summary>
+          <p className="mt-3 text-sm leading-6 text-zinc-400">
+            These are listening reference examples, not detected findings about your recording.
+            Try a correction only if it serves the music.
+          </p>
+          <ul className="mt-3 divide-y divide-zinc-800">
+            {artifactReference.map((artifact) => (
+              <li key={artifact.name} className="py-3">
+                <h3 className="text-sm font-semibold text-zinc-100">{artifact.name}</h3>
+                <p className="mt-1 text-sm leading-6 text-zinc-300">{artifact.description}</p>
+                <p className="mt-1 text-sm leading-6 text-zinc-400">
+                  <span className="font-medium text-zinc-200">Try: </span>{artifact.fix}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">

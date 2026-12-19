@@ -7,17 +7,12 @@ const source = readFileSync(
   "utf8"
 );
 
-const start = source.indexOf(
-  "function AudioHealthCheck({ analysis, label }) {"
-);
-
-const end = source.indexOf("\n}", start);
+const component = source.match(
+  /^function AudioHealthCheck\([^\r\n]*\{[\s\S]*?^\}[ \t]*\r?$/m
+)?.[0];
 
 test("audio health check identifies browser-decoded measurements", () => {
-  assert.ok(start >= 0);
-  assert.ok(end > start);
-
-  const component = source.slice(start, end);
+  assert.ok(component, "AudioHealthCheck not found");
 
   assert.match(
     component,

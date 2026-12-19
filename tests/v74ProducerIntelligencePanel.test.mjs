@@ -48,9 +48,11 @@ test("Producer Intelligence receives the shared guidance and review mode", () =>
     ["guidance", "reviewMode"]
   );
 
+  const listeningIndex = reportView.indexOf("<ProducerListeningReviewPanel");
+  const intelligenceIndex = reportView.indexOf("<ProducerIntelligencePanel");
   assert.ok(
-    reportView.indexOf("<ProducerIntelligencePanel") <
-    reportView.indexOf("<ProducerListeningReviewPanel")
+    listeningIndex >= 0 && intelligenceIndex > listeningIndex,
+    "Producer Listening Review must precede Producer Intelligence"
   );
 });
 
