@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getWorkspaceAvailabilityLabel } from "./workspaceProgress.js";
 
 export function V52PublicBetaPresentationHero({ hero, setActiveTab }) {
@@ -101,6 +101,38 @@ export function V52PublicBetaWorkflowPreview({ preview, setActiveTab }) {
   );
 }
 
+function focusGuidedTarget(id) {
+  const target = document.getElementById(id);
+  if (target) {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  }
+}
+
+function GuidedNextStep({ action, onFollow }) {
+  return (
+    <section aria-label="Recommended next step" className="rounded-3xl border border-zinc-700 bg-zinc-950 p-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-zinc-400">Recommended next step</p>
+          <h2 className="mt-2 text-xl font-semibold text-zinc-100">{action.title}</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-200">{action.detail}</p>
+          {action.note ? <p className="mt-2 text-sm leading-5 text-zinc-400">{action.note}</p> : null}
+        </div>
+        {action.target ? (
+          <button
+            type="button"
+            onClick={() => onFollow(action.target)}
+            className="shrink-0 rounded-2xl border border-white bg-white px-5 py-3 text-sm font-semibold text-black hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200"
+          >
+            {action.label}
+          </button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
 export function V51FocusedWorkspaceHeader({ header }) {
   return (
     <div className="rounded-3xl border border-zinc-800 bg-black p-5">
@@ -141,7 +173,7 @@ export function V51WorkspaceProgressRail({ rail, tabs = [], setActiveTab }) {
             type="button"
             onClick={() => rail.nextTab && setActiveTab(rail.nextTab.id)}
             disabled={!rail.nextTab}
-            className="rounded-2xl border border-zinc-800 bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Next
           </button>
@@ -193,6 +225,24 @@ export function V51ProductWorkspace({
   advancedContent,
 }) {
   const [activeTab, setActiveTab] = useState(shell.defaultTab);
+  const pendingGuidedTarget = useRef(null);
+
+  useEffect(() => {
+    if (activeTab === "analyze" && pendingGuidedTarget.current) {
+      const target = pendingGuidedTarget.current;
+      pendingGuidedTarget.current = null;
+      focusGuidedTarget(target);
+    }
+  }, [activeTab]);
+
+  function followGuidedAction(target) {
+    if (activeTab === "analyze") {
+      focusGuidedTarget(target);
+    } else {
+      pendingGuidedTarget.current = target;
+      setActiveTab("analyze");
+    }
+  }
 
   const contentMap = {
     dashboard: typeof dashboardContent === "function" ? dashboardContent({ setActiveTab }) : dashboardContent,
@@ -224,11 +274,12 @@ export function V51ProductWorkspace({
         subtitle="Navigate your music review from the original draft to a clear report and client handoff."
         action={<div className="rounded-2xl border border-zinc-800 bg-black px-4 py-3 text-sm text-zinc-300">Guided <span className="font-semibold text-zinc-100">Review</span></div>}
       >
+        {header.guidedAction ? <GuidedNextStep action={header.guidedAction} onFollow={followGuidedAction} /> : null}
         <V51WorkspaceProgressRail rail={rail} tabs={shell.tabs} setActiveTab={setActiveTab} />
       </ShellPanel>
 
       <div className="space-y-6">
-        <V51FocusedWorkspaceHeader header={header} />
+        {!header.guidedAction ? <V51FocusedWorkspaceHeader header={header} /> : null}
         {contentMap[activeTab] || contentMap.dashboard}
       </div>
     </div>

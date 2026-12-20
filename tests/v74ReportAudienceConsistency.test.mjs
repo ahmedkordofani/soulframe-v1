@@ -31,7 +31,7 @@ test("private listening panels require producer report tone", () => {
 
   assert.match(
     report,
-    /\{reportTone === "producer" && reviewMode === "compare" \? \(\s*<ProducerBeforeAfterVerificationPanel\b/
+    /\{reportTone === "producer" && reviewMode === "compare" \? \(\s*<div id="guided-before-after-verification" tabIndex=\{-1\} className="[^"]*">\s*<ProducerBeforeAfterVerificationPanel\b[^<>]*?\/>\s*<\/div>\s*\) : null\}/
   );
 
   assert.match(

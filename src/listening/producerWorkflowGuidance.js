@@ -137,3 +137,47 @@ export function buildProducerWorkflowGuidance({
 
   return result;
 }
+
+// Presentation-only destination for the existing first private workflow recommendation.
+// Deliberately offers no route for missing audio, integrity problems, or unconfirmed listening.
+export function getProducerGuidedContinuation(nextAction) {
+  switch (nextAction?.id) {
+    case "review-open-tasks":
+      return {
+        title: "Work on what you heard",
+        detail: "Your confirmed observations are now revision tasks. Try the changes in your production workflow, then review the relevant passages and update each task yourself.",
+        label: "Open revision checklist",
+        target: "guided-revision-checklist",
+      };
+    case "reconnect-comparisons":
+      return {
+        title: "Reconnect your comparison",
+        detail: "Check that the recordings match your saved listening evidence before treating any previous comparison as current.",
+        label: "Open Before/After verification",
+        target: "guided-before-after-verification",
+      };
+    case "review-outcomes":
+      return {
+        title: "Listen again to the changes",
+        detail: "Revisit the passages you marked as unchanged, partly improved, worse or inconclusive. Decide whether another edit serves the original musical intent.",
+        label: "Open Before/After verification",
+        target: "guided-before-after-verification",
+      };
+    case "record-comparisons":
+      return {
+        title: "Compare what you changed",
+        detail: "Listen to the original and revised passages and record what you hear. The measurements cannot decide whether the change helped.",
+        label: "Open Before/After verification",
+        target: "guided-before-after-verification",
+      };
+    case "recheck-verified-tasks":
+      return {
+        title: "Listen again before you finish",
+        detail: "Recorded task verification is not delivery approval. Check that the corrections still apply to your current recording. If you have a revised version, use Before/After to verify the actual changes.",
+        label: "Return to recordings",
+        target: "guided-original-recording",
+      };
+    default:
+      return null;
+  }
+}

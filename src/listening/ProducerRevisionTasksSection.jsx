@@ -2,6 +2,7 @@ import {
   buildPrioritizedProducerRevisionTasks,
   getProducerRevisionStatus,
 } from "./producerRevisionProgress.js";
+import { getProducerGuidedContinuation } from "./producerWorkflowGuidance.js";
 
 /**
  * Producer-only presentation of human-confirmed revision tasks.
@@ -19,10 +20,13 @@ export default function ProducerRevisionTasksSection({
   if (!tasks.length) return null;
 
   const isChecklist = mode === "checklist";
+  const continuation = getProducerGuidedContinuation(nextAction);
 
   return (
     <section
-      className="mt-6 rounded-2xl border border-zinc-700 bg-black p-5"
+      id={isChecklist ? "guided-revision-checklist" : undefined}
+      tabIndex={isChecklist ? -1 : undefined}
+      className="mt-6 scroll-mt-4 rounded-2xl border border-zinc-700 bg-black p-5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200"
       aria-label={isChecklist
         ? "Producer-confirmed revision checklist"
         : "Producer-confirmed production actions"}
@@ -60,6 +64,19 @@ export default function ProducerRevisionTasksSection({
           <p className="mt-1 text-sm leading-relaxed text-zinc-400">
             {nextAction.detail}
           </p>
+          {continuation && continuation.target !== "guided-revision-checklist" ? (
+            <button
+              type="button"
+              className="mt-3 rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200"
+              onClick={() => {
+                const target = document.getElementById(continuation.target);
+                target?.focus({ preventScroll: true });
+                target?.scrollIntoView({ block: "start" });
+              }}
+            >
+              {continuation.label}
+            </button>
+          ) : null}
         </div>
       ) : null}
 

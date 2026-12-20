@@ -133,7 +133,13 @@ test("new revision recommendation is not connected to report exports", () => {
     (line) => line.includes("producerNextAction")
   );
 
-  assert.equal(occurrences.length, 7);
+  // One additional private binding connects the same recommendation to listening review.
+  assert.equal(occurrences.length, 8);
+  const report = getFunction("ReportView");
+  assert.match(
+    report,
+    /\{reportTone === "producer" \? <ProducerListeningReviewPanel\b[^\r\n]*?\bnextAction=\{producerNextAction\}[^\r\n]*?\/> : null\}/
+  );
 
   for (const line of occurrences) {
     assert.doesNotMatch(

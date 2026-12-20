@@ -4005,6 +4005,128 @@ function buildV51DashboardShellText(projectSession = defaultProjectSession, revi
   ].join(newline);
 }
 
+// Explain an existing audio-plan suggestion in practical listening language.
+function buildV79ListeningRecommendation(analysis) {
+  if (analysis?.status !== "Ready") return null;
+  const actions = buildHumanizationActionPlan(analysis);
+  const suggestion = actions.find((item) => item.action === "Create safer headroom" && item.priority === "High") || actions[0];
+
+  switch (suggestion?.action) {
+    case "Smooth harsh top-end":
+      return {
+        focus: "Listen for a harsh or metallic edge",
+        why: "The audio check suggests increased brightness. Bright sounds can be intentional; this is not proof of a metallic artifact.",
+        correction: "If a word or instrument sounds harsh, gently soften that sound with EQ or reduce sharp vocal consonants. Keep the brightness that gives the music character.",
+        judgment: "Compare the same passage at a similar listening level. Does it sound less distracting without losing clarity or energy?",
+      };
+    case "Stabilize generated texture":
+      return {
+        focus: "Listen for distracting shimmer, buzz or movement",
+        why: "The audio check suggests changing texture. It cannot tell whether this is an unwanted artifact or an intentional sound.",
+        correction: "If a sound distracts from the music, try reducing the affected layer, simplifying competing movement, or replacing that moment if you have the source.",
+        judgment: "Does the passage feel clearer and more natural while keeping its intended texture?",
+      };
+    case "Restore emotional movement":
+      return {
+        focus: "Listen for changes in energy and expression",
+        why: "The audio check suggests limited variation in level. This does not establish that the performance lacks emotion.",
+        correction: "If a passage feels flat, try small level changes or adjust the arrangement to let the important phrases breathe. Keep intentional consistency.",
+        judgment: "Does the new version express the intended emotion more clearly without losing impact?",
+      };
+    case "Create safer headroom":
+      return {
+        focus: "Listen for unwanted distortion first",
+        why: "The audio check suggests limited room for loud peaks. This can affect how you judge other sounds, but it does not confirm audible distortion.",
+        correction: "If loud moments distort or need more room, reduce the relevant level and check the source or export. Lowering playback level cannot repair distortion already in the recording.",
+        judgment: "At a similar listening level, check whether loud moments sound clean while retaining the intended impact.",
+      };
+    case "Focus on musical realism":
+      return {
+        focus: "Listen for natural phrasing, groove and transitions",
+        why: "No configured audio-screening threshold was triggered. That does not mean artifacts or musical issues are absent.",
+        correction: "If a phrase feels mechanical, try a small variation in timing, articulation or arrangement. If it already feels right, keep it.",
+        judgment: "Does the passage feel more expressive while preserving the original musical idea?",
+      };
+    default:
+      return null;
+  }
+}
+
+// Navigation guidance only: use existing evidence and listening suggestions.
+function buildV79GuidedWorkspaceAction({ projectSession, reviewMode, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, draftFile, humanizedFile, previewPending, testsPassed }) {
+  const evidence = getReportEvidenceContext({
+    projectSession,
+    reviewMode,
+    draftAudioMetadata,
+    humanizedAudioMetadata,
+    draftAudioAnalysis,
+    humanizedAudioAnalysis,
+  });
+  if (!testsPassed) {
+    return {
+      title: "Check the review system first",
+      detail: "Self-tests failed. Investigate before relying on the audio review.",
+      note: "You can still access the workspaces.",
+    };
+  }
+  if (evidence.recordingIntegrityBlocked) {
+    const originalSilent = evidence.draftRecordingSilent;
+    return {
+      title: originalSilent ? "Check the original recording" : "Check the revised recording",
+      detail: evidence.recordingIntegrityNote,
+      note: "A silent recording cannot support a musical review.",
+      target: originalSilent ? "guided-original-recording" : "guided-revised-recording",
+      label: originalSilent ? "Open original recording" : "Open revised recording",
+    };
+  }
+  if (!evidence.draftAnalysisReady) {
+    return {
+      title: draftFile ? "Check your original draft" : "Start with your original draft",
+      detail: draftFile
+        ? "Wait for the audio check to finish. If the recording cannot be read, choose a playable source file."
+        : "Choose the AI-generated track you want to make feel more human. SoulFrame will check the audio and suggest what to listen for.",
+      note: "You do not need a revised version to get started. Audio stays in your browser.",
+      target: "guided-original-recording",
+      label: draftFile ? "Open original recording" : "Go to draft upload",
+    };
+  }
+  if (evidence.reviewMode === "compare" && !evidence.revisedAnalysisReady) {
+    return {
+      title: humanizedFile ? "Check your revised recording" : "Add your revised recording",
+      detail: humanizedFile
+        ? "Wait for the revised audio check to finish. If the recording cannot be read, choose a playable source file."
+        : "Add your edited track so you can listen to the same passage in both versions.",
+      note: "If you have not made an edit yet, you can return to Draft Review.",
+      target: "guided-revised-recording",
+      label: humanizedFile ? "Open revised recording" : "Go to revised upload",
+    };
+  }
+  if (previewPending) {
+    return {
+      title: "Preparing the review",
+      detail: "The audio checks are available. Open the listening guide once the review preview is ready.",
+      note: "Musical decisions still need your ears.",
+    };
+  }
+  if (evidence.reviewMode === "compare") {
+    return {
+      title: "Listen to what changed",
+      detail: "Play the same passage in both recordings. Did your edit remove a distraction while keeping the feel of the original?",
+      note: "Audio measurements support this decision but cannot tell you which version sounds better.",
+      target: "guided-listening-focus",
+      label: "Open listening guide",
+    };
+  }
+  const listeningRecommendation = buildV79ListeningRecommendation(draftAudioAnalysis);
+  return {
+    title: "Listen to your draft",
+    detail: listeningRecommendation?.focus ?? "Listen for anything that distracts from the musical intent.",
+    note: "This is a listening suggestion from the audio check, not a confirmed musical problem. Keep what serves the music.",
+    target: "guided-listening-focus",
+    label: "Open listening guide",
+  };
+}
+
 function buildV51WorkspaceHeaderState(activeTab = "dashboard", projectSession = defaultProjectSession, reviewMode = "draft", draftAnalysis = null, humanizedAnalysis = null) {
   const shell = buildV51DashboardShellState(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
   const dashboard = buildV50CleanDashboardPrioritySummary(projectSession, reviewMode, draftAnalysis, humanizedAnalysis);
@@ -6576,7 +6698,7 @@ function ArtifactCluePanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
   );
 }
 
-function ListeningFocusPanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
+function ListeningFocusPanel({ draftAnalysis, humanizedAnalysis, reviewMode, listeningRecommendation = null }) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
   const evidenceContext = getReportEvidenceContext({
     reviewMode,
@@ -6591,20 +6713,60 @@ function ListeningFocusPanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
   return (
     <Card>
       <CardContent className="p-6">
-        <h2 className="text-2xl font-semibold">Producer Listening Focus</h2>
+        <h2 id="guided-listening-focus" tabIndex={-1} className="scroll-mt-4 rounded text-2xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">Producer Listening Focus</h2>
         <p className="mt-1 text-sm text-zinc-400">
           A practical listening checklist for the next humanization pass.
         </p>
-        <div className="mt-5 space-y-3">
-          {focusItems.map((item, index) => (
-            <div key={item} className="flex gap-4 rounded-3xl border border-zinc-800 bg-black p-4">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-semibold text-zinc-300">
-                {index + 1}
-              </span>
-              <p className="text-sm leading-6 text-zinc-300">{item}</p>
+        {listeningRecommendation ? (
+          <div className="mt-5 space-y-4 rounded-3xl border border-zinc-700 bg-black p-5" aria-label="Suggested listening experiment" role="region">
+            <h3 className="text-lg font-semibold text-zinc-100">{listeningRecommendation.focus}</h3>
+            <dl className="space-y-3 text-sm leading-6">
+              <div>
+                <dt className="font-semibold text-zinc-100">Why start here?</dt>
+                <dd className="mt-1 text-zinc-300">{listeningRecommendation.why}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-zinc-100">If you hear a problem, try this</dt>
+                <dd className="mt-1 text-zinc-300">{listeningRecommendation.correction}</dd>
+              </div>
+              <div>
+                <dt className="font-semibold text-zinc-100">How to decide if it helped</dt>
+                <dd className="mt-1 text-zinc-300">{listeningRecommendation.judgment}</dd>
+              </div>
+            </dl>
+            <p className="text-sm text-zinc-400">If nothing distracts from the music, do not force a correction.</p>
+            <button
+              type="button"
+              className="w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200 sm:w-auto"
+              onClick={() => {
+                const form = document.getElementById("guided-observation-form");
+                form?.focus({ preventScroll: true });
+                form?.scrollIntoView({ block: "start" });
+              }}
+            >
+              Record what you heard
+            </button>
+          </div>
+        ) : null}
+        {listeningRecommendation ? (
+          <details className="mt-4 rounded-2xl border border-zinc-800 bg-black p-4">
+            <summary className="cursor-pointer rounded-lg text-sm font-semibold text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">More listening prompts</summary>
+            <div className="mt-4 space-y-3">
+              {focusItems.map((item) => <p key={item} className="text-sm leading-6 text-zinc-300">{item}</p>)}
             </div>
-          ))}
-        </div>
+          </details>
+        ) : (
+          <div className="mt-5 space-y-3">
+            {focusItems.map((item, index) => (
+              <div key={item} className="flex gap-4 rounded-3xl border border-zinc-800 bg-black p-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-semibold text-zinc-300">
+                  {index + 1}
+                </span>
+                <p className="text-sm leading-6 text-zinc-300">{item}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -7310,6 +7472,12 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
       })
     : null;
   const producerNextAction = producerGuidance?.recommendations[0] ?? null;
+  const listeningRecommendation = reportTone === "producer" &&
+    evidenceContext.reviewMode === "draft" &&
+    evidenceContext.analysisComplete &&
+    !evidenceContext.recordingIntegrityBlocked
+      ? buildV79ListeningRecommendation(draftAudioAnalysis)
+      : null;
 
 
 
@@ -7448,20 +7616,22 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
         </CardContent>
       </Card>
 
-      <ListeningFocusPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
+      <ListeningFocusPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} listeningRecommendation={listeningRecommendation} />
       <ArtifactCluePanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      {reportTone === "producer" ? <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} artifactReference={artifactDatabase} /> : null}
+      {reportTone === "producer" ? <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} artifactReference={artifactDatabase} listeningRecommendation={listeningRecommendation} nextAction={producerNextAction} /> : null}
       {reportTone === "producer" && reviewMode === "compare" ? (
-        <ProducerBeforeAfterVerificationPanel
-          reviewMode={reviewMode}
-          observations={producerObservations}
-          verifications={producerBeforeAfterVerifications}
-          originalUrl={originalAudioUrl}
-          revisedUrl={revisedAudioUrl}
-          originalMetadata={draftAudioMetadata}
-          revisedMetadata={humanizedAudioMetadata}
-          onVerificationChange={onProducerBeforeAfterVerificationChange}
-        />
+        <div id="guided-before-after-verification" tabIndex={-1} className="scroll-mt-4 rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
+          <ProducerBeforeAfterVerificationPanel
+            reviewMode={reviewMode}
+            observations={producerObservations}
+            verifications={producerBeforeAfterVerifications}
+            originalUrl={originalAudioUrl}
+            revisedUrl={revisedAudioUrl}
+            originalMetadata={draftAudioMetadata}
+            revisedMetadata={humanizedAudioMetadata}
+            onVerificationChange={onProducerBeforeAfterVerificationChange}
+          />
+        </div>
       ) : null}
       {reportTone === "producer" ? (
         <ProducerIntelligencePanel
@@ -7550,7 +7720,9 @@ function ReviewSetupPanel({ reviewMode, setReviewMode, draftFile, humanizedFile,
       <CardContent className="space-y-6 p-6">
         <div><h2 className="flex items-center gap-2 text-xl font-semibold"><Icon>〰</Icon>{reviewMode === "compare" ? "Before / After Review" : "New Draft Review"}</h2><p className="mt-2 text-sm text-zinc-400">{reviewMode === "compare" ? "Use this optional review after making edits. Listen to both versions to decide whether your changes helped." : "Start with one AI draft. Listen for what gets in the way of the music, then decide what to change."}</p></div>
         <div className="grid grid-cols-2 gap-3"><button type="button" className={`rounded-2xl border p-4 text-left text-sm ${reviewMode === "draft" ? "border-white bg-zinc-900 text-white" : "border-zinc-800 bg-black text-zinc-400"}`} onClick={() => setReviewMode("draft")}>Draft Review</button><button type="button" className={`rounded-2xl border p-4 text-left text-sm ${reviewMode === "compare" ? "border-white bg-zinc-900 text-white" : "border-zinc-800 bg-black text-zinc-400"}`} onClick={() => setReviewMode("compare")}>Before / After</button></div>
-        <UploadBox fileName={draftFile} onFileChange={handleDraftFileChange} title="Upload Original AI Draft" description="Add the original track you want to work on." />
+        <div id="guided-original-recording" tabIndex={-1} className="scroll-mt-4 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
+          <UploadBox fileName={draftFile} onFileChange={handleDraftFileChange} title="Upload Original AI Draft" description="Add the original track you want to work on." />
+        </div>
         <AudioPreview src={draftAudioUrl} label="Original AI Draft Preview" />
         <WaveformPreview src={draftAudioUrl} label="Original AI Draft Waveform" />
         <AudioHealthCheck analysis={draftAudioAnalysis} label="Original AI Draft Health Check" detailsLabel="Original recording details">
@@ -7558,7 +7730,9 @@ function ReviewSetupPanel({ reviewMode, setReviewMode, draftFile, humanizedFile,
         </AudioHealthCheck>
         {reviewMode === "compare" ? (
           <>
-            <UploadBox fileName={humanizedFile} onFileChange={handleHumanizedFileChange} title="Upload Humanized Edit" description="Add your revised version after making changes." />
+            <div id="guided-revised-recording" tabIndex={-1} className="scroll-mt-4 rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
+              <UploadBox fileName={humanizedFile} onFileChange={handleHumanizedFileChange} title="Upload Humanized Edit" description="Add your revised version after making changes." />
+            </div>
             <AudioPreview src={humanizedAudioUrl} label="Humanized Edit Preview" />
             <WaveformPreview src={humanizedAudioUrl} label="Humanized Edit Waveform" />
             <AudioHealthCheck analysis={humanizedAudioAnalysis} label="Humanized Edit Health Check" detailsLabel="Revised recording details">
@@ -7912,20 +8086,51 @@ export default function SoulFrameDraftReviewV2() {
       hero={buildV52PresentationHeroState(projectSession, reviewMode, draftAudioAnalysis, humanizedAudioAnalysis)}
       valueStrip={buildV52PublicBetaValueStrip(projectSession, reviewMode, draftAudioAnalysis, humanizedAudioAnalysis)}
       workflowPreview={buildV52PublicBetaWorkflowPreview(projectSession, reviewMode, draftAudioAnalysis, humanizedAudioAnalysis)}
-      getHeaderState={(activeTab) => buildV51WorkspaceHeaderState(activeTab, projectSession, reviewMode, draftAudioAnalysis, humanizedAudioAnalysis)}
+      getHeaderState={(activeTab) => ({
+        ...buildV51WorkspaceHeaderState(activeTab, projectSession, reviewMode, draftAudioAnalysis, humanizedAudioAnalysis),
+        guidedAction: activeTab === "dashboard" || activeTab === "analyze"
+          ? buildV79GuidedWorkspaceAction({
+              projectSession,
+              reviewMode,
+              draftAudioMetadata,
+              humanizedAudioMetadata,
+              draftAudioAnalysis,
+              humanizedAudioAnalysis,
+              draftFile,
+              humanizedFile,
+              previewPending: activeStep > 0 && activeStep < analysisSteps.length,
+              testsPassed,
+            })
+          : null,
+      })}
       getProgressRailState={(activeTab) => buildV51WorkspaceProgressRailState(activeTab, projectSession, reviewMode, draftAudioAnalysis, humanizedAudioAnalysis)}
       PanelComponent={Panel}
       dashboardContent={({ setActiveTab }) => (
         <div className="space-y-6">
-          <V51DashboardActionCardsPanel projectSession={projectSession} reviewMode={reviewMode} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} setActiveTab={setActiveTab} />
+          <details className="rounded-3xl border border-zinc-800 bg-zinc-950 p-4">
+            <summary className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">Project overview and other actions</summary>
+            <div className="mt-4">
+              <V51DashboardActionCardsPanel projectSession={projectSession} reviewMode={reviewMode} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} setActiveTab={setActiveTab} />
+            </div>
+          </details>
           <V52PublicDemoScenarioCards applyDemoPreset={applyDemoPreset} setActiveTab={setActiveTab} />
           <QuickStartGuide applyDemoPreset={applyDemoPreset} setView={setView} />
         </div>
       )}
       analyzeContent={({ setActiveTab }) => (
         <div className="space-y-6">
-          <V51FocusedAnalyzeWorkspacePanel projectSession={projectSession} reviewMode={reviewMode} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} setActiveTab={setActiveTab} />
-          <ProjectIntake projectSession={projectSession} reviewMode={reviewMode} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} setProjectSession={setProjectSession} selectedReport={selectedReport} resetProjectSession={resetProjectSession} saveProjectSnapshot={saveProjectSnapshot} savedProjectsCount={savedProjects.length} applyDemoPreset={applyDemoPreset} saveDemoPresetAsProject={saveDemoPresetAsProject} />
+          <details className="rounded-3xl border border-zinc-800 bg-zinc-950 p-4">
+            <summary className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">Review status and report options</summary>
+            <div className="mt-4">
+              <V51FocusedAnalyzeWorkspacePanel projectSession={projectSession} reviewMode={reviewMode} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} setActiveTab={setActiveTab} />
+            </div>
+          </details>
+          <details className="rounded-3xl border border-zinc-800 bg-zinc-950 p-4">
+            <summary className="cursor-pointer rounded-xl px-3 py-2 text-sm font-semibold text-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">Project details and saving</summary>
+            <div className="mt-4">
+              <ProjectIntake projectSession={projectSession} reviewMode={reviewMode} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} setProjectSession={setProjectSession} selectedReport={selectedReport} resetProjectSession={resetProjectSession} saveProjectSnapshot={saveProjectSnapshot} savedProjectsCount={savedProjects.length} applyDemoPreset={applyDemoPreset} saveDemoPresetAsProject={saveDemoPresetAsProject} />
+            </div>
+          </details>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <ReviewSetupPanel reviewMode={reviewMode} setReviewMode={setReviewMode} draftFile={draftFile} humanizedFile={humanizedFile} draftAudioUrl={draftAudioUrl} humanizedAudioUrl={humanizedAudioUrl} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} handleDraftFileChange={handleDraftFileChange} handleHumanizedFileChange={handleHumanizedFileChange} selectedPreset={selectedPreset} setSelectedPreset={setSelectedPreset} handleRunAnalysis={handleRunAnalysis} testsPassed={testsPassed} />
             {activeStep > 0 && activeStep < analysisSteps.length ? <AnalysisProgress activeStep={activeStep} /> : <ReportView report={selectedReport} reviewMode={reviewMode} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} selectedPreset={selectedPreset} producerObservations={producerObservations} onProducerObservationsChange={handleProducerObservationsChange} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={handleProducerRevisionProgressChange} producerBeforeAfterVerifications={producerBeforeAfterVerifications} onProducerBeforeAfterVerificationChange={handleProducerBeforeAfterVerificationChange} originalAudioUrl={draftAudioUrl} revisedAudioUrl={humanizedAudioUrl} />}

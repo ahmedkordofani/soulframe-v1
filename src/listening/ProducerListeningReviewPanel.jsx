@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { getProducerGuidedContinuation } from "./producerWorkflowGuidance.js";
 import {
   createProducerObservation,
   OBSERVATION_CATEGORIES,
@@ -9,6 +10,8 @@ export default function ProducerListeningReviewPanel({
   observations = [],
   onChange,
   artifactReference = [],
+  listeningRecommendation = null,
+  nextAction = null,
 }) {
   const [timestamp, setTimestamp] = useState("");
   const [category, setCategory] = useState("Vocals");
@@ -17,8 +20,17 @@ export default function ProducerListeningReviewPanel({
   const [suggestedAction, setSuggestedAction] = useState("");
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
+  const correctionInput = useRef(null);
+
+  function applyCorrectionSuggestion(text) {
+    if (!listeningRecommendation || suggestedAction !== "" ||
+        typeof text !== "string" || !text.trim() || text.length > 2000) return;
+    setSuggestedAction(text);
+    correctionInput.current?.focus();
+  }
 
   const entries = Array.isArray(observations) ? observations : [];
+  const continuation = getProducerGuidedContinuation(nextAction);
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -97,13 +109,23 @@ export default function ProducerListeningReviewPanel({
                 <p className="mt-1 text-sm leading-6 text-zinc-400">
                   <span className="font-medium text-zinc-200">Try: </span>{artifact.fix}
                 </p>
+                {listeningRecommendation ? (
+                  <button
+                    type="button"
+                    disabled={suggestedAction !== ""}
+                    onClick={() => applyCorrectionSuggestion(artifact.fix)}
+                    className="mt-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-200 hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    Use {artifact.name} correction
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
         </details>
       ) : null}
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      <form id="guided-observation-form" tabIndex={-1} onSubmit={handleSubmit} className="mt-6 scroll-mt-4 space-y-4 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="text-sm text-zinc-300">
             Timestamp
@@ -157,9 +179,28 @@ export default function ProducerListeningReviewPanel({
           />
         </label>
 
+        {listeningRecommendation ? (
+          <div className="space-y-2">
+            <button
+              type="button"
+              disabled={suggestedAction !== ""}
+              onClick={() => applyCorrectionSuggestion(listeningRecommendation.correction)}
+              className="rounded-xl border border-zinc-700 bg-black px-4 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Use suggested correction
+            </button>
+            <p className="text-xs leading-5 text-zinc-400">
+              {suggestedAction !== ""
+                ? "Your correction is kept. Clear it first if you want to use another suggestion."
+                : "Only fills your editable correction. You still decide what you actually heard."}
+            </p>
+          </div>
+        ) : null}
+
         <label className="block text-sm text-zinc-300">
           Suggested correction
           <textarea
+            ref={correctionInput}
             required
             rows={3}
             maxLength={2000}
@@ -195,6 +236,24 @@ export default function ProducerListeningReviewPanel({
           Add Confirmed Observation
         </button>
       </form>
+
+      {continuation ? (
+        <section aria-label="Continue your humanization review" className="mt-6 rounded-2xl border border-zinc-700 bg-black p-4">
+          <h3 className="text-lg font-semibold text-zinc-100">{continuation.title}</h3>
+          <p className="mt-2 text-sm leading-6 text-zinc-300">{continuation.detail}</p>
+          <button
+            type="button"
+            className="mt-4 w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black hover:bg-zinc-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200 sm:w-auto"
+            onClick={() => {
+              const target = document.getElementById(continuation.target);
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView({ block: "start" });
+            }}
+          >
+            {continuation.label}
+          </button>
+        </section>
+      ) : null}
 
       <div className="mt-8 space-y-3">
         <h3 className="font-semibold text-zinc-100">
