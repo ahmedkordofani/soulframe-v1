@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useImperativeHandle, useRef, useState } from "react";
+import { buildLocalizedObservationDraft, isLocalizedDraftCurrent } from "./localizedObservationDraft.js";
 import { getProducerGuidedContinuation } from "./producerWorkflowGuidance.js";
 import {
   createProducerObservation,
@@ -12,6 +13,10 @@ export default function ProducerListeningReviewPanel({
   artifactReference = [],
   listeningRecommendation = null,
   nextAction = null,
+  localizedDraftRef = null,
+  localizedReviewMode = "draft",
+  localizedOriginalAnalysis = null,
+  localizedOriginalUrl = "",
 }) {
   const [timestamp, setTimestamp] = useState("");
   const [category, setCategory] = useState("Vocals");
@@ -21,6 +26,59 @@ export default function ProducerListeningReviewPanel({
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
   const correctionInput = useRef(null);
+  const observationInput = useRef(null);
+  const [localizedBinding, setLocalizedBinding] = useState(null);
+  const staleLocalizedDraft = localizedBinding !== null && !isLocalizedDraftCurrent(
+    localizedBinding, localizedReviewMode, localizedOriginalAnalysis, localizedOriginalUrl,
+  );
+
+  function focusObservationForm() {
+    const form = document.getElementById("guided-observation-form");
+    form?.focus({ preventScroll: true });
+    form?.scrollIntoView({ block: "start" });
+  }
+
+  function applyLocalizedSelection(selection) {
+    if (staleLocalizedDraft) {
+      focusObservationForm();
+      return;
+    }
+    const result = buildLocalizedObservationDraft({
+      reviewMode: localizedReviewMode,
+      analysis: localizedOriginalAnalysis,
+      audioUrl: localizedOriginalUrl,
+      selection,
+      timestamp,
+      observation,
+      suggestedAction,
+      confirmed,
+    });
+    if (result.status !== "ready") {
+      setError(result.status === "occupied"
+        ? "Your existing observation draft is kept. Finish it or clear the timestamp, note, repair and confirmation before using another passage."
+        : "This passage is no longer available for the original draft.");
+      focusObservationForm();
+      return;
+    }
+    setTimestamp(result.timestamp);
+    setSuggestedAction(result.suggestedAction);
+    setLocalizedBinding(result.binding);
+    setConfirmed(false);
+    setError("");
+    observationInput.current?.focus({ preventScroll: true });
+    observationInput.current?.scrollIntoView({ block: "center" });
+  }
+
+  useImperativeHandle(localizedDraftRef, () => ({ usePassage: applyLocalizedSelection }));
+
+  function discardLocalizedDraft() {
+    setTimestamp("");
+    setObservation("");
+    setSuggestedAction("");
+    setConfirmed(false);
+    setLocalizedBinding(null);
+    setError("");
+  }
 
   function applyCorrectionSuggestion(text) {
     if (!listeningRecommendation || suggestedAction !== "" ||
@@ -34,7 +92,10 @@ export default function ProducerListeningReviewPanel({
 
   function handleSubmit(event) {
     event.preventDefault();
-
+    if (staleLocalizedDraft) {
+      setError("The recording or review mode changed. Discard this suggested draft before submitting.");
+      return;
+    }
     try {
       if (typeof onChange !== "function") {
         throw new Error("Observation storage is not connected.");
@@ -65,6 +126,7 @@ export default function ProducerListeningReviewPanel({
       setObservation("");
       setSuggestedAction("");
       setConfirmed(false);
+      setLocalizedBinding(null);
       setError("");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not save observation.");
@@ -126,6 +188,18 @@ export default function ProducerListeningReviewPanel({
       ) : null}
 
       <form id="guided-observation-form" tabIndex={-1} onSubmit={handleSubmit} className="mt-6 scroll-mt-4 space-y-4 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
+        {localizedBinding ? (
+          <div className="rounded-xl border border-zinc-700 bg-black p-3 text-sm leading-6">
+            {staleLocalizedDraft ? (
+              <p role="alert" className="text-red-300">The recording or review mode changed. This suggested draft cannot be submitted for the current recording. Discard it before starting a new observation.</p>
+            ) : (
+              <p className="text-zinc-300">Timestamp and suggested repair filled from your selected passage. The form uses whole seconds. Listen, edit the repair if needed, and describe what you personally heard.</p>
+            )}
+            <button type="button" onClick={discardLocalizedDraft} className="mt-2 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:bg-zinc-900">
+              Discard unsaved suggested draft
+            </button>
+          </div>
+        ) : null}
         <div className="grid gap-4 sm:grid-cols-3">
           <label className="text-sm text-zinc-300">
             Timestamp
@@ -169,6 +243,7 @@ export default function ProducerListeningReviewPanel({
         <label className="block text-sm text-zinc-300">
           What did you hear?
           <textarea
+            ref={observationInput}
             required
             rows={3}
             maxLength={2000}
@@ -215,6 +290,7 @@ export default function ProducerListeningReviewPanel({
           <input
             type="checkbox"
             checked={confirmed}
+            disabled={staleLocalizedDraft}
             onChange={(event) => setConfirmed(event.target.checked)}
             className="mt-1"
           />
@@ -230,7 +306,7 @@ export default function ProducerListeningReviewPanel({
 
         <button
           type="submit"
-          disabled={!confirmed}
+          disabled={!confirmed || staleLocalizedDraft}
           className="rounded-xl bg-white px-5 py-3 font-semibold text-black disabled:cursor-not-allowed disabled:opacity-40"
         >
           Add Confirmed Observation

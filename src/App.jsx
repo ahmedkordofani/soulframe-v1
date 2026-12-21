@@ -1,6 +1,7 @@
 import { decodeAudioForAnalysis } from "./analysis/analysisAudioDecoder.js";
 import { buildProducerWorkflowGuidance } from "./listening/producerWorkflowGuidance.js";
 import ProducerIntelligencePanel from "./listening/ProducerIntelligencePanel.jsx";
+import ProducerLocalizedReview from "./listening/ProducerLocalizedReview.jsx";
 import { isReportAnalysisComplete, getReportComparisonEvidenceNote, getReportClientSummary } from "./report/reportReadiness.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BackendStatus } from "./api/BackendStatus";
@@ -6698,7 +6699,7 @@ function ArtifactCluePanel({ draftAnalysis, humanizedAnalysis, reviewMode }) {
   );
 }
 
-function ListeningFocusPanel({ draftAnalysis, humanizedAnalysis, reviewMode, listeningRecommendation = null }) {
+function ListeningFocusPanel({ draftAnalysis, humanizedAnalysis, reviewMode, listeningRecommendation = null, localizedReview = null }) {
   const activeAnalysis = reviewMode === "compare" ? humanizedAnalysis || draftAnalysis : draftAnalysis;
   const evidenceContext = getReportEvidenceContext({
     reviewMode,
@@ -6717,6 +6718,7 @@ function ListeningFocusPanel({ draftAnalysis, humanizedAnalysis, reviewMode, lis
         <p className="mt-1 text-sm text-zinc-400">
           A practical listening checklist for the next humanization pass.
         </p>
+        {localizedReview}
         {listeningRecommendation ? (
           <div className="mt-5 space-y-4 rounded-3xl border border-zinc-700 bg-black p-5" aria-label="Suggested listening experiment" role="region">
             <h3 className="text-lg font-semibold text-zinc-100">{listeningRecommendation.focus}</h3>
@@ -7455,6 +7457,7 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
   const [clientDownloadStatus, setClientDownloadStatus] = useState("Download Client Update");
   const [clientSummaryStatus, setClientSummaryStatus] = useState("Copy Client-Safe Summary");
   const [reportTone, setReportTone] = useState("producer");
+  const localizedObservationRef = useRef(null);
 
   const producerGuidance = reportTone === "producer"
     ? buildProducerWorkflowGuidance({
@@ -7616,9 +7619,24 @@ function ReportView({ report, reviewMode, projectSession, draftAudioMetadata, hu
         </CardContent>
       </Card>
 
-      <ListeningFocusPanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} listeningRecommendation={listeningRecommendation} />
+      <ListeningFocusPanel
+        draftAnalysis={draftAudioAnalysis}
+        humanizedAnalysis={humanizedAudioAnalysis}
+        reviewMode={reviewMode}
+        listeningRecommendation={listeningRecommendation}
+        localizedReview={reportTone === "producer" && evidenceContext.analysisComplete && !evidenceContext.recordingIntegrityBlocked && !includeDemoContent ? (
+          <ProducerLocalizedReview
+            reviewMode={evidenceContext.reviewMode}
+            draftAnalysis={draftAudioAnalysis}
+            revisedAnalysis={humanizedAudioAnalysis}
+            originalUrl={originalAudioUrl}
+            revisedUrl={revisedAudioUrl}
+            onUseFinding={(selection) => localizedObservationRef.current?.usePassage(selection)}
+          />
+        ) : null}
+      />
       <ArtifactCluePanel draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} reviewMode={reviewMode} />
-      {reportTone === "producer" ? <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} artifactReference={artifactDatabase} listeningRecommendation={listeningRecommendation} nextAction={producerNextAction} /> : null}
+      {reportTone === "producer" ? <ProducerListeningReviewPanel observations={producerObservations} onChange={onProducerObservationsChange} artifactReference={artifactDatabase} listeningRecommendation={listeningRecommendation} nextAction={producerNextAction} localizedDraftRef={localizedObservationRef} localizedReviewMode={evidenceContext.reviewMode} localizedOriginalAnalysis={draftAudioAnalysis} localizedOriginalUrl={originalAudioUrl} /> : null}
       {reportTone === "producer" && reviewMode === "compare" ? (
         <div id="guided-before-after-verification" tabIndex={-1} className="scroll-mt-4 rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200">
           <ProducerBeforeAfterVerificationPanel

@@ -4,6 +4,7 @@ import { measureStereoBalance } from "./stereoBalance.js";
 import { measureStereoCorrelation } from "./stereoCorrelation.js";
 import { parseWavSourceMetadata } from "./wavSourceMetadata.js";
 import { measurePcm16SourcePeak } from "./pcm16SourcePeak.js";
+import { scanLocalizedAudioFindings } from "./localizedAudioFindings.js";
 
 /**
  * SoulFrame V5.4.6 - Browser audio analysis engine.
@@ -135,6 +136,15 @@ function isSilentRecording(analysis) {
 const SILENT_RECORDING_NOTE =
   "The decoded recording contains no non-zero audio samples. Musical assessment and delivery preparation are withheld. Check the source file and export settings before continuing.";
 
+// Live producer-only screening stays outside the legacy serializable analysis contract.
+// An analysis object is the identity of one completed recording; cloned or stored
+// metadata cannot recover findings from an earlier recording.
+const localizedFindingsByAnalysis = new WeakMap();
+
+function getLocalizedAudioFindings(analysis) {
+  return localizedFindingsByAnalysis.get(analysis) ?? null;
+}
+
 async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
   try {
     if (signal?.aborted) return;
@@ -154,7 +164,19 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
     const stereoCorrelation = measureStereoCorrelation(audioBuffer);
 
     if (signal?.aborted) return;
-    setAnalysis({
+    let localizedFindings = { status: "not-applicable" };
+    if (peak > 0) {
+      try {
+        localizedFindings = await scanLocalizedAudioFindings(audioBuffer, { signal });
+      } catch {
+        if (signal?.aborted) return;
+        // A screening failure is not evidence of a clean recording and does
+        // not invalidate the independent legacy measurements.
+        localizedFindings = { status: "unavailable" };
+      }
+    }
+    if (signal?.aborted) return;
+    const analysis = {
       status: getDecodedSignalStatus(peak),
       sampleRate: audioBuffer.sampleRate,
       sourceWav,
@@ -174,7 +196,9 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
       zeroCrossingRate,
       textureMovement,
       textureStability: peak === 0 ? "Not applicable" : getTextureStabilityLabel(textureMovement),
-    });
+    };
+    localizedFindingsByAnalysis.set(analysis, localizedFindings);
+    setAnalysis(analysis);
   } catch {
     if (!signal?.aborted) {
       setAnalysis({ status: "Unavailable" });
@@ -962,6 +986,7 @@ export {
   getBrightnessLabel,
   getTextureStabilityLabel,
   loadAudioHealthCheck,
+  getLocalizedAudioFindings,
   getAudioHealthRecommendation,
   buildArtifactClues,
   buildListeningFocusItems,
