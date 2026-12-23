@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getLocalizedAudioFindings } from "../analysis/audioAnalysis.js";
+import { getLocalizedAudioFindings, getSpectralAudioFindings } from "../analysis/audioAnalysis.js";
 
 function displayTimestamp(seconds, roundUp = false) {
   const millis = (roundUp ? Math.ceil : Math.floor)(seconds * 1000);
@@ -11,10 +11,11 @@ function displayTimestamp(seconds, roundUp = false) {
 function FindingCard({ finding, playbackReady, onListen, onUseFinding }) {
   const start = displayTimestamp(finding.startSeconds);
   const end = displayTimestamp(finding.endSeconds, true);
+  const spectral = finding.kind === "persistent-narrowband-tone";
   return (
     <article className="min-w-0 space-y-3 rounded-2xl border border-zinc-800 bg-black p-4">
       <p className="text-sm font-medium tabular-nums text-zinc-300">
-        {start} – {end}
+        {start} – {end}{spectral ? " (estimated passage)" : ""}
       </p>
       <h4 className="text-base font-semibold text-zinc-100">{finding.title}</h4>
       <p className="text-sm leading-6 text-zinc-300">{finding.rationale}</p>
@@ -47,7 +48,7 @@ function FindingCard({ finding, playbackReady, onListen, onUseFinding }) {
   );
 }
 
-function RecordingFindings({ label, scan, audioUrl, onPlayback, onUseFinding }) {
+function RecordingFindings({ label, scan, spectralScan, audioUrl, onPlayback, onUseFinding }) {
   const audioRef = useRef(null);
   const [playbackReady, setPlaybackReady] = useState(false);
   const [playbackMessage, setPlaybackMessage] = useState("");
@@ -74,24 +75,39 @@ function RecordingFindings({ label, scan, audioUrl, onPlayback, onUseFinding }) 
     }
   }
 
-  if (scan.status !== "ready") {
-    return (
-      <section aria-label={label} className="min-w-0 rounded-2xl border border-zinc-800 bg-black p-4">
-        <h3 className="font-semibold text-zinc-100">{label}</h3>
-        <p className="mt-2 text-sm leading-6 text-zinc-400">Localized screening is unavailable for this recording. Continue with the listening guide; no clean-audio conclusion can be drawn.</p>
-      </section>
-    );
-  }
-
-  const [first, ...remaining] = scan.findings;
+  const waveformFindings = scan?.status === "ready" ? scan.findings : [];
+  const spectralFindings = spectralScan?.status === "ready" ? spectralScan.findings : [];
+  // Present one listening experiment first, not a cross-rule severity ranking.
+  const [first, ...remaining] = [...spectralFindings, ...waveformFindings];
   return (
     <section aria-label={label} className="min-w-0 space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
       <div>
         <h3 className="font-semibold text-zinc-100">{label}</h3>
-        {first ? (
-          <p className="mt-1 text-sm text-zinc-400">{scan.totalFindings} measured {scan.totalFindings === 1 ? "passage" : "passages"} to review{scan.omittedFindings > 0 ? `; showing ${scan.findings.length} highest-priority passages by rule` : ""}.</p>
+        {scan?.status === "ready" ? (
+          <div className="mt-1">
+            <p className="text-xs text-zinc-400">Waveform checks</p>
+            {waveformFindings.length > 0 ? (
+              <p className="text-sm text-zinc-400">{scan.totalFindings} measured {scan.totalFindings === 1 ? "passage" : "passages"} to review{scan.omittedFindings > 0 ? `; showing ${scan.findings.length} highest-priority passages by rule` : ""}.</p>
+            ) : (
+              <p className="text-sm leading-6 text-zinc-400">Neither configured check flagged a passage. Other audible issues may still be present.</p>
+            )}
+          </div>
         ) : (
-          <p className="mt-1 text-sm leading-6 text-zinc-400">Neither configured check flagged a passage. Other audible issues may still be present.</p>
+          <p className="mt-1 text-sm leading-6 text-zinc-400">Localized screening is unavailable for this recording. Continue with the listening guide; no clean-audio conclusion can be drawn.</p>
+        )}
+        {spectralScan?.status === "ready" ? (
+          <div className="mt-2 text-sm leading-6 text-zinc-400">
+            <p>{spectralFindings.length > 0
+              ? `${spectralScan.totalFindings} possible ringing ${spectralScan.totalFindings === 1 ? "passage" : "passages"} to listen to${spectralScan.omittedFindings > 0 ? `; showing ${spectralFindings.length}` : ""}.`
+              : "No persistent narrowband tone flagged in analysed windows. Other audible issues may still be present."}</p>
+            {spectralScan.unscannedTailFrames > 0 ? (
+              <p className="text-xs">Spectral check used complete windows through {displayTimestamp(spectralScan.analyzedEndFrame / spectralScan.sampleRate)}; the short remaining tail was not screened by this rule.</p>
+            ) : null}
+          </div>
+        ) : (
+          <p className="mt-2 text-sm leading-6 text-zinc-400">{spectralScan?.status === "insufficient-duration"
+            ? "Recording too short for the persistent-tone check."
+            : "Spectral screening unavailable for this recording."} No conclusion about ringing can be drawn.</p>
         )}
       </div>
       {first ? (
@@ -143,31 +159,36 @@ export default function ProducerLocalizedReview({ reviewMode, draftAnalysis, rev
   const recordings = [
     { label: "Original draft", analysis: draftAnalysis, url: originalUrl },
     ...(reviewMode === "compare" ? [{ label: "Revised recording", analysis: revisedAnalysis, url: revisedUrl }] : []),
-  ].map((recording) => ({
-    ...recording,
-    scan: recording.analysis?.status === "Ready" && typeof recording.url === "string" && recording.url.startsWith("blob:")
-      ? getLocalizedAudioFindings(recording.analysis)
-      : null,
-  })).filter((recording) => recording.scan);
+  ].map((recording) => {
+    const eligible = recording.analysis?.status === "Ready" &&
+      typeof recording.url === "string" && recording.url.startsWith("blob:");
+    return {
+      ...recording,
+      scan: eligible ? getLocalizedAudioFindings(recording.analysis) : null,
+      spectralScan: eligible ? getSpectralAudioFindings(recording.analysis) : null,
+    };
+  }).filter((recording) => recording.scan || recording.spectralScan);
 
   if (!recordings.length) return null;
-  const hasFindings = recordings.some(({ scan }) => scan.status === "ready" && scan.findings.length > 0);
+  const hasFindings = recordings.some(({ scan, spectralScan }) =>
+    [scan, spectralScan].some((result) => result?.status === "ready" && result.findings.length > 0));
   return (
     <section aria-label="Localized audio review" className="mt-5 min-w-0 space-y-4 rounded-3xl border border-zinc-700 bg-zinc-950 p-4 sm:p-5">
       <div>
         <h3 className="text-lg font-semibold text-zinc-100">Where to listen first</h3>
         <p className="mt-1 text-sm leading-6 text-zinc-400">
-          SoulFrame screens for near-full-scale peaks and brief internal digital silence. These are measured clues, not confirmed musical artifacts or proof of AI origin.
+          SoulFrame checks for near-full-scale peaks, brief internal digital silence and persistent narrow ringing tones. These are measured clues, not confirmed musical artifacts or proof of AI origin.
         </p>
       </div>
       {reviewMode === "compare" ? (
         <p className="text-sm leading-6 text-zinc-400">Each recording is screened independently. The passage counts do not establish musical improvement.</p>
       ) : null}
-      {recordings.map(({ label, scan, url, analysis }) => (
+      {recordings.map(({ label, scan, spectralScan, url, analysis }) => (
         <RecordingFindings
           key={`${label}-${url}`}
           label={label}
           scan={scan}
+          spectralScan={spectralScan}
           audioUrl={url}
           onUseFinding={reviewMode === "draft" && label === "Original draft" && typeof onUseFinding === "function"
             ? (finding) => onUseFinding({ analysis, audioUrl: url, finding })

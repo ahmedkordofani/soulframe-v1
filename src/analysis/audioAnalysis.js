@@ -5,6 +5,7 @@ import { measureStereoCorrelation } from "./stereoCorrelation.js";
 import { parseWavSourceMetadata } from "./wavSourceMetadata.js";
 import { measurePcm16SourcePeak } from "./pcm16SourcePeak.js";
 import { scanLocalizedAudioFindings } from "./localizedAudioFindings.js";
+import { scanSpectralAudioFindings } from "./spectralAudioFindings.js";
 
 /**
  * SoulFrame V5.4.6 - Browser audio analysis engine.
@@ -140,9 +141,14 @@ const SILENT_RECORDING_NOTE =
 // An analysis object is the identity of one completed recording; cloned or stored
 // metadata cannot recover findings from an earlier recording.
 const localizedFindingsByAnalysis = new WeakMap();
+const spectralFindingsByAnalysis = new WeakMap();
 
 function getLocalizedAudioFindings(analysis) {
   return localizedFindingsByAnalysis.get(analysis) ?? null;
+}
+
+function getSpectralAudioFindings(analysis) {
+  return spectralFindingsByAnalysis.get(analysis) ?? null;
 }
 
 async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
@@ -176,6 +182,20 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
       }
     }
     if (signal?.aborted) return;
+    let spectralFindings = { status: "not-applicable" };
+    if (peak > 0) {
+      try {
+        // Reuse the same decoded PCM. Both private screens complete before
+        // publishing the single live analysis identity.
+        spectralFindings = await scanSpectralAudioFindings(audioBuffer, { signal });
+      } catch {
+        if (signal?.aborted) return;
+        // A spectral failure or unsupported format does not imply a clean
+        // spectrum and must not erase independent localized measurements.
+        spectralFindings = { status: "unavailable" };
+      }
+    }
+    if (signal?.aborted) return;
     const analysis = {
       status: getDecodedSignalStatus(peak),
       sampleRate: audioBuffer.sampleRate,
@@ -198,6 +218,7 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
       textureStability: peak === 0 ? "Not applicable" : getTextureStabilityLabel(textureMovement),
     };
     localizedFindingsByAnalysis.set(analysis, localizedFindings);
+    spectralFindingsByAnalysis.set(analysis, spectralFindings);
     setAnalysis(analysis);
   } catch {
     if (!signal?.aborted) {
@@ -987,6 +1008,7 @@ export {
   getTextureStabilityLabel,
   loadAudioHealthCheck,
   getLocalizedAudioFindings,
+  getSpectralAudioFindings,
   getAudioHealthRecommendation,
   buildArtifactClues,
   buildListeningFocusItems,
