@@ -1,5 +1,13 @@
 // Conservative screening of localized, persistent narrowband tonal energy.
 // This is an exploratory signal rule, not a trained artifact classifier.
+import { createSpectralTextureScreen } from "./spectralTextureFindings.js";
+
+const textureFindingsBySpectralResult = new WeakMap();
+
+export function getSpectralTextureFindings(result) {
+  return textureFindingsBySpectralResult.get(result) ?? null;
+}
+
 const MIN_HZ = 1500;
 const MAX_HZ = 8000;
 const MIN_PERSISTENCE_SECONDS = 0.35;
@@ -213,7 +221,11 @@ function makeFinding(region, rate, size, hop) {
  */
 export async function scanSpectralAudioFindings(
   audioBuffer,
-  { signal, yieldControl = yieldToEventLoop } = {},
+  {
+    signal,
+    yieldControl = yieldToEventLoop,
+    textureScreenFactory = createSpectralTextureScreen,
+  } = {},
 ) {
   assertNotAborted(signal);
   const { rate, channels, length } = readChannels(audioBuffer);
@@ -262,8 +274,25 @@ export async function scanSpectralAudioFindings(
     findings,
     config,
   };
-  if (result.status !== "ready") return result;
+  if (result.status !== "ready") {
+    textureFindingsBySpectralResult.set(result, { status: result.status });
+    return result;
+  }
   const spectrum = makeSpectrum(size);
+  // Reuse each channel's existing Hann spectrum before its storage is reused.
+  // Keep reducer failures independent of the established narrow-tone rule.
+  let textureScreen;
+  let observeTexture = false;
+  let textureResult = { status: "unavailable" };
+  try {
+    textureScreen = textureScreenFactory({
+      sampleRate: rate, windowFrames: size, hopFrames: hop, frameCount: length,
+      numberOfChannels: channels.length, windowEnergy: spectrum.windowEnergy,
+    });
+    observeTexture = textureScreen.shouldObserve;
+  } catch {
+    textureScreen = null;
+  }
   let region = null;
 
   function finishRegion() {
@@ -284,6 +313,13 @@ export async function scanSpectralAudioFindings(
       const power = spectrum.measure(channels[channel], start);
       const candidate = strongestPeak(power, size, spectrum.windowEnergy, rate);
       if (candidate) candidates.push({ ...candidate, channel: channel + 1 });
+      if (textureScreen && observeTexture) {
+        try {
+          textureScreen.observe(start, channel, power);
+        } catch {
+          textureScreen = null;
+        }
+      }
     }
     candidates.sort((a, b) => b.share - a.share || a.channel - b.channel);
     const best = candidates[0];
@@ -318,5 +354,14 @@ export async function scanSpectralAudioFindings(
   result.analyzedEndFrame = coverageEnd;
   result.unscannedTailFrames = length - coverageEnd;
   result.omittedFindings = result.totalFindings - findings.length;
+  if (textureScreen) {
+    try {
+      textureResult = textureScreen.finish();
+    } catch {
+      // No partial texture result is published.
+    }
+  }
+  assertNotAborted(signal);
+  textureFindingsBySpectralResult.set(result, textureResult);
   return result;
 }

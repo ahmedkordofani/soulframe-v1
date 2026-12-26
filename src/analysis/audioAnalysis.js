@@ -5,7 +5,7 @@ import { measureStereoCorrelation } from "./stereoCorrelation.js";
 import { parseWavSourceMetadata } from "./wavSourceMetadata.js";
 import { measurePcm16SourcePeak } from "./pcm16SourcePeak.js";
 import { scanLocalizedAudioFindings } from "./localizedAudioFindings.js";
-import { scanSpectralAudioFindings } from "./spectralAudioFindings.js";
+import { scanSpectralAudioFindings, getSpectralTextureFindings } from "./spectralAudioFindings.js";
 
 /**
  * SoulFrame V5.4.6 - Browser audio analysis engine.
@@ -142,6 +142,7 @@ const SILENT_RECORDING_NOTE =
 // metadata cannot recover findings from an earlier recording.
 const localizedFindingsByAnalysis = new WeakMap();
 const spectralFindingsByAnalysis = new WeakMap();
+const textureFindingsByAnalysis = new WeakMap();
 
 function getLocalizedAudioFindings(analysis) {
   return localizedFindingsByAnalysis.get(analysis) ?? null;
@@ -149,6 +150,10 @@ function getLocalizedAudioFindings(analysis) {
 
 function getSpectralAudioFindings(analysis) {
   return spectralFindingsByAnalysis.get(analysis) ?? null;
+}
+
+function getTextureAudioFindings(analysis) {
+  return textureFindingsByAnalysis.get(analysis) ?? null;
 }
 
 async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
@@ -219,6 +224,8 @@ async function loadAudioHealthCheck(audioUrl, setAnalysis, signal) {
     };
     localizedFindingsByAnalysis.set(analysis, localizedFindings);
     spectralFindingsByAnalysis.set(analysis, spectralFindings);
+    textureFindingsByAnalysis.set(analysis, getSpectralTextureFindings(spectralFindings) ??
+      { status: peak > 0 ? "unavailable" : "not-applicable" });
     setAnalysis(analysis);
   } catch {
     if (!signal?.aborted) {
@@ -1009,6 +1016,7 @@ export {
   loadAudioHealthCheck,
   getLocalizedAudioFindings,
   getSpectralAudioFindings,
+  getTextureAudioFindings,
   getAudioHealthRecommendation,
   buildArtifactClues,
   buildListeningFocusItems,

@@ -1,4 +1,4 @@
-import { getLocalizedAudioFindings, getSpectralAudioFindings } from "../analysis/audioAnalysis.js";
+import { getLocalizedAudioFindings, getSpectralAudioFindings, getTextureAudioFindings } from "../analysis/audioAnalysis.js";
 
 // The existing observation schema accepts whole seconds, not fractional timecodes.
 export function formatLocalizedObservationTimestamp(seconds) {
@@ -32,7 +32,7 @@ export function buildLocalizedObservationDraft({
     return { status: "unavailable" };
   }
   const finding = selection.finding;
-  const belongsToLiveScan = [getLocalizedAudioFindings(analysis), getSpectralAudioFindings(analysis)]
+  const belongsToLiveScan = [getLocalizedAudioFindings(analysis), getSpectralAudioFindings(analysis), getTextureAudioFindings(analysis)]
     .some((scan) => scan?.status === "ready" && scan.findings.includes(finding));
   if (!belongsToLiveScan) {
     return { status: "unavailable" };

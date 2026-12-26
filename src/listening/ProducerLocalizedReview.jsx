@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getLocalizedAudioFindings, getSpectralAudioFindings } from "../analysis/audioAnalysis.js";
+import { getLocalizedAudioFindings, getSpectralAudioFindings, getTextureAudioFindings } from "../analysis/audioAnalysis.js";
 
 function displayTimestamp(seconds, roundUp = false) {
   const millis = (roundUp ? Math.ceil : Math.floor)(seconds * 1000);
@@ -11,7 +11,7 @@ function displayTimestamp(seconds, roundUp = false) {
 function FindingCard({ finding, playbackReady, onListen, onUseFinding }) {
   const start = displayTimestamp(finding.startSeconds);
   const end = displayTimestamp(finding.endSeconds, true);
-  const spectral = finding.kind === "persistent-narrowband-tone";
+  const spectral = finding.kind === "persistent-narrowband-tone" || finding.kind === "fluctuating-upper-band-energy";
   return (
     <article className="min-w-0 space-y-3 rounded-2xl border border-zinc-800 bg-black p-4">
       <p className="text-sm font-medium tabular-nums text-zinc-300">
@@ -48,7 +48,7 @@ function FindingCard({ finding, playbackReady, onListen, onUseFinding }) {
   );
 }
 
-function RecordingFindings({ label, scan, spectralScan, audioUrl, onPlayback, onUseFinding }) {
+function RecordingFindings({ label, scan, spectralScan, textureScan, audioUrl, onPlayback, onUseFinding }) {
   const audioRef = useRef(null);
   const [playbackReady, setPlaybackReady] = useState(false);
   const [playbackMessage, setPlaybackMessage] = useState("");
@@ -78,7 +78,8 @@ function RecordingFindings({ label, scan, spectralScan, audioUrl, onPlayback, on
   const waveformFindings = scan?.status === "ready" ? scan.findings : [];
   const spectralFindings = spectralScan?.status === "ready" ? spectralScan.findings : [];
   // Present one listening experiment first, not a cross-rule severity ranking.
-  const [first, ...remaining] = [...spectralFindings, ...waveformFindings];
+  const textureFindings = textureScan?.status === "ready" ? textureScan.findings : [];
+  const [first, ...remaining] = [...textureFindings, ...spectralFindings, ...waveformFindings];
   return (
     <section aria-label={label} className="min-w-0 space-y-3 rounded-2xl border border-zinc-800 bg-zinc-950 p-4">
       <div>
@@ -95,6 +96,18 @@ function RecordingFindings({ label, scan, spectralScan, audioUrl, onPlayback, on
         ) : (
           <p className="mt-1 text-sm leading-6 text-zinc-400">Localized screening is unavailable for this recording. Continue with the listening guide; no clean-audio conclusion can be drawn.</p>
         )}
+        {textureScan?.status === "ready" ? (
+          <div className="mt-2 text-sm leading-6 text-zinc-400">
+            <p>{textureFindings.length > 0
+              ? `${textureScan.totalFindings} ${textureScan.totalFindings === 1 ? "passage" : "passages"} with shifting brightness to check${textureScan.omittedFindings > 0 ? `; showing ${textureFindings.length}` : ""}.`
+              : "No recurring upper-band energy changes flagged by this check. Other audible issues may still be present."}</p>
+            {textureScan.unscannedTailFrames > 0 ? (
+              <p className="text-xs">Texture screening used complete blocks through {displayTimestamp(textureScan.analyzedEndFrame / textureScan.sampleRate)}; the remaining tail was not screened.</p>
+            ) : null}
+          </div>
+        ) : textureScan ? (
+          <p className="mt-2 text-sm leading-6 text-zinc-400">Texture screening could not assess this recording{textureScan.status === "insufficient-duration" ? " (too short for this check)" : textureScan.status === "unsupported-resolution" ? " (unsupported frequency resolution)" : ""}. Continue listening.</p>
+        ) : null}
         {spectralScan?.status === "ready" ? (
           <div className="mt-2 text-sm leading-6 text-zinc-400">
             <p>{spectralFindings.length > 0
@@ -166,29 +179,31 @@ export default function ProducerLocalizedReview({ reviewMode, draftAnalysis, rev
       ...recording,
       scan: eligible ? getLocalizedAudioFindings(recording.analysis) : null,
       spectralScan: eligible ? getSpectralAudioFindings(recording.analysis) : null,
+      textureScan: eligible ? getTextureAudioFindings(recording.analysis) : null,
     };
-  }).filter((recording) => recording.scan || recording.spectralScan);
+  }).filter((recording) => recording.scan || recording.spectralScan || recording.textureScan);
 
   if (!recordings.length) return null;
-  const hasFindings = recordings.some(({ scan, spectralScan }) =>
-    [scan, spectralScan].some((result) => result?.status === "ready" && result.findings.length > 0));
+  const hasFindings = recordings.some(({ scan, spectralScan, textureScan }) =>
+    [scan, spectralScan, textureScan].some((result) => result?.status === "ready" && result.findings.length > 0));
   return (
     <section aria-label="Localized audio review" className="mt-5 min-w-0 space-y-4 rounded-3xl border border-zinc-700 bg-zinc-950 p-4 sm:p-5">
       <div>
         <h3 className="text-lg font-semibold text-zinc-100">Where to listen first</h3>
         <p className="mt-1 text-sm leading-6 text-zinc-400">
-          SoulFrame checks for near-full-scale peaks, brief internal digital silence and persistent narrow ringing tones. These are measured clues, not confirmed musical artifacts or proof of AI origin.
+          SoulFrame checks for near-full-scale peaks, brief internal digital silence, persistent narrow ringing tones and recurring shifts in upper-frequency energy. These are measured clues, not confirmed musical artifacts or proof of AI origin.
         </p>
       </div>
       {reviewMode === "compare" ? (
         <p className="text-sm leading-6 text-zinc-400">Each recording is screened independently. The passage counts do not establish musical improvement.</p>
       ) : null}
-      {recordings.map(({ label, scan, spectralScan, url, analysis }) => (
+      {recordings.map(({ label, scan, spectralScan, textureScan, url, analysis }) => (
         <RecordingFindings
           key={`${label}-${url}`}
           label={label}
           scan={scan}
           spectralScan={spectralScan}
+          textureScan={textureScan}
           audioUrl={url}
           onUseFinding={reviewMode === "draft" && label === "Original draft" && typeof onUseFinding === "function"
             ? (finding) => onUseFinding({ analysis, audioUrl: url, finding })
