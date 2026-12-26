@@ -153,34 +153,13 @@ export function V51FocusedWorkspaceHeader({ header }) {
 
 export function V51WorkspaceProgressRail({ rail, tabs = [], setActiveTab }) {
   return (
-    <div className="mt-4 rounded-3xl border border-zinc-800 bg-black p-5">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-zinc-500">Workspace Progress</p>
-          <h3 className="mt-2 text-lg font-semibold text-zinc-100">{rail.routeLabel}</h3>
-          <p className="mt-2 text-xs leading-5 text-zinc-500">{rail.advancedNote}</p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => rail.previousTab && setActiveTab(rail.previousTab.id)}
-            disabled={!rail.previousTab}
-            className="rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Previous
-          </button>
-          <button
-            type="button"
-            onClick={() => rail.nextTab && setActiveTab(rail.nextTab.id)}
-            disabled={!rail.nextTab}
-            className="rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Next
-          </button>
-        </div>
+    <div className="mt-4 rounded-2xl border border-zinc-800 bg-black p-3 sm:p-4">
+      <div className="sr-only">
+        <h3>{rail.routeLabel}</h3>
+        <p>{rail.advancedNote}</p>
       </div>
-
-      <nav aria-label="Review workspace" className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+      <nav aria-label="Review workspace" className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {rail.orderedTabs.map((tab) => {
           const shellTab = tabs.find((item) => item.id === tab.id);
           const status = tab.completed
@@ -196,16 +175,36 @@ export function V51WorkspaceProgressRail({ rail, tabs = [], setActiveTab }) {
               key={tab.id}
               type="button"
               aria-current={tab.isCurrent ? "step" : undefined}
+              title={tab.purpose}
               onClick={() => setActiveTab(tab.id)}
-              className={`min-w-0 rounded-2xl border p-3 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200 ${tab.isCurrent ? "border-white bg-white text-black" : tab.completed ? "border-zinc-700 bg-zinc-900 text-zinc-100" : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-900"}`}
+              className={`min-h-[44px] min-w-0 rounded-xl border px-3 py-2 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-200 ${tab.isCurrent ? "border-white bg-white text-black" : tab.completed ? "border-zinc-700 bg-zinc-900 text-zinc-100" : "border-zinc-800 bg-zinc-950 text-zinc-300 hover:bg-zinc-900"}`}
             >
               <p className={`text-xs ${tab.isCurrent ? "text-zinc-700" : "text-zinc-400"}`}>{status}</p>
-              <h3 className="mt-1 text-sm font-semibold">{tab.label}</h3>
-              <p className={`mt-2 text-xs leading-5 ${tab.isCurrent ? "text-zinc-700" : "text-zinc-400"}`}>{tab.purpose}</p>
+              <h3 className="mt-0.5 text-sm font-semibold">{tab.label}</h3>
+              <p className="sr-only">{tab.purpose}</p>
             </button>
           );
         })}
       </nav>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => rail.previousTab && setActiveTab(rail.previousTab.id)}
+            disabled={!rail.previousTab}
+            className="min-h-[44px] rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            onClick={() => rail.nextTab && setActiveTab(rail.nextTab.id)}
+            disabled={!rail.nextTab}
+            className="min-h-[44px] rounded-xl border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm font-semibold text-zinc-200 transition hover:bg-zinc-900 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
