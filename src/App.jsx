@@ -7732,7 +7732,25 @@ function AnalysisProgress({ activeStep }) {
   return <Card className="lg:col-span-2"><CardContent className="p-6"><h2 className="text-2xl font-semibold">Preparing a review preview</h2><p className="mt-2 text-sm text-zinc-400">This progress sequence is illustrative. Uploaded audio is checked separately in your browser.</p><div className="mt-6 space-y-4">{analysisSteps.map((step, index) => <div key={step} className="rounded-2xl border border-zinc-800 bg-black p-4"><p className="font-semibold text-zinc-100">{index < activeStep ? "✓" : index + 1}. {step}</p></div>)}</div></CardContent></Card>;
 }
 
-function ReviewSetupPanel({ reviewMode, setReviewMode, draftFile, humanizedFile, draftAudioUrl, humanizedAudioUrl, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, handleDraftFileChange, handleHumanizedFileChange, selectedPreset, setSelectedPreset, handleRunAnalysis, testsPassed }) {
+function ReviewSetupPanel({ reviewMode, setReviewMode, draftFile, humanizedFile, draftAudioUrl, humanizedAudioUrl, draftAudioMetadata, humanizedAudioMetadata, draftAudioAnalysis, humanizedAudioAnalysis, handleDraftFileChange, handleHumanizedFileChange, selectedPreset, setSelectedPreset, handleRunAnalysis, isDemoReview, testsPassed }) {
+  const isReadyRecording = (url, analysis) => typeof url === "string" &&
+    url.startsWith("blob:") && analysis?.status === "Ready";
+  const reviewReady = isReadyRecording(draftAudioUrl, draftAudioAnalysis) &&
+    (reviewMode !== "compare" || isReadyRecording(humanizedAudioUrl, humanizedAudioAnalysis));
+  const failedReview = [draftAudioAnalysis, ...(reviewMode === "compare" ? [humanizedAudioAnalysis] : [])]
+    .some((analysis) => ["Unavailable", "Silent recording"].includes(analysis?.status));
+  let reviewStatus;
+  if (failedReview) {
+    reviewStatus = "Audio could not be reviewed. Check the recording or choose another file.";
+  } else if (!draftAudioUrl) {
+    reviewStatus = reviewMode === "compare" ? "Upload both recordings to review them automatically." : "Upload a draft to see listening guidance automatically.";
+  } else if (reviewMode === "compare" && !humanizedAudioUrl) {
+    reviewStatus = "Add the revised recording to complete the comparison.";
+  } else if (reviewReady) {
+    reviewStatus = reviewMode === "compare" ? "Both recordings are ready for listening and comparison." : "Listening guidance is ready.";
+  } else {
+    reviewStatus = "Checking audio. Listening guidance updates automatically.";
+  }
   return (
     <Card className="lg:col-span-1">
       <CardContent className="space-y-6 p-6">
@@ -7759,7 +7777,11 @@ function ReviewSetupPanel({ reviewMode, setReviewMode, draftFile, humanizedFile,
           </>
         ) : null}
         {reviewMode === "draft" ? <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4"><label htmlFor="preset-select" className="block text-sm font-semibold text-zinc-100">Sample Report Type</label><select id="preset-select" value={selectedPreset} onChange={(event) => setSelectedPreset(event.target.value)} className="mt-3 w-full rounded-xl border border-zinc-800 bg-black p-3 text-sm text-zinc-200 outline-none focus:ring-2 focus:ring-zinc-500">{Object.entries(draftReports).map(([key, report]) => <option key={key} value={key}>{report.name}</option>)}</select></div> : <div className="rounded-2xl border border-zinc-800 bg-zinc-900 p-4 text-sm text-zinc-300"><span className="block font-semibold text-zinc-100">Comparison Mode</span><span className="mt-2 block text-zinc-400">Compare the moments you changed. Did the edit sound more natural while keeping the original musical intent? Measurements can support listening but cannot establish musical improvement.</span></div>}
-        <Button className="w-full bg-white py-6 text-black hover:bg-zinc-200" onClick={handleRunAnalysis}>{reviewMode === "compare" ? "Run Before / After Review" : "Run Draft Review"}</Button>
+        {isDemoReview ? (
+          <Button className="w-full bg-white py-6 text-black hover:bg-zinc-200" onClick={handleRunAnalysis}>Replay sample review</Button>
+        ) : (
+          <p className="text-sm leading-6 text-zinc-300" role="status">{reviewStatus}</p>
+        )}
         <div className="text-xs leading-5 text-zinc-400">
           <p>Demo presets contain illustrative musical assessments.</p>
           <p>Your browser measures uploaded audio locally and uses estimates to suggest what to listen for. Producer listening is required to establish musical findings.</p>
@@ -8131,8 +8153,13 @@ export default function SoulFrameDraftReviewV2() {
               <V51DashboardActionCardsPanel projectSession={projectSession} reviewMode={reviewMode} draftAnalysis={draftAudioAnalysis} humanizedAnalysis={humanizedAudioAnalysis} setActiveTab={setActiveTab} />
             </div>
           </details>
-          <V52PublicDemoScenarioCards applyDemoPreset={applyDemoPreset} setActiveTab={setActiveTab} />
-          <QuickStartGuide applyDemoPreset={applyDemoPreset} setView={setView} />
+          <details className="rounded-3xl border border-zinc-800 bg-zinc-950 p-5">
+            <summary className="cursor-pointer rounded text-sm font-semibold text-zinc-100 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-zinc-200">Try a sample project</summary>
+            <div className="mt-4 space-y-6">
+              <V52PublicDemoScenarioCards applyDemoPreset={applyDemoPreset} setActiveTab={setActiveTab} />
+              <QuickStartGuide applyDemoPreset={applyDemoPreset} setView={setView} />
+            </div>
+          </details>
         </div>
       )}
       analyzeContent={({ setActiveTab }) => (
@@ -8150,7 +8177,7 @@ export default function SoulFrameDraftReviewV2() {
             </div>
           </details>
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <ReviewSetupPanel reviewMode={reviewMode} setReviewMode={setReviewMode} draftFile={draftFile} humanizedFile={humanizedFile} draftAudioUrl={draftAudioUrl} humanizedAudioUrl={humanizedAudioUrl} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} handleDraftFileChange={handleDraftFileChange} handleHumanizedFileChange={handleHumanizedFileChange} selectedPreset={selectedPreset} setSelectedPreset={setSelectedPreset} handleRunAnalysis={handleRunAnalysis} testsPassed={testsPassed} />
+            <ReviewSetupPanel reviewMode={reviewMode} setReviewMode={setReviewMode} draftFile={draftFile} humanizedFile={humanizedFile} draftAudioUrl={draftAudioUrl} humanizedAudioUrl={humanizedAudioUrl} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} handleDraftFileChange={handleDraftFileChange} handleHumanizedFileChange={handleHumanizedFileChange} selectedPreset={selectedPreset} setSelectedPreset={setSelectedPreset} handleRunAnalysis={handleRunAnalysis} isDemoReview={projectSession.projectOrigin === "demo" && !draftAudioUrl && !humanizedAudioUrl} testsPassed={testsPassed} />
             {activeStep > 0 && activeStep < analysisSteps.length ? <AnalysisProgress activeStep={activeStep} /> : <ReportView report={selectedReport} reviewMode={reviewMode} projectSession={projectSession} draftAudioMetadata={draftAudioMetadata} humanizedAudioMetadata={humanizedAudioMetadata} draftAudioAnalysis={draftAudioAnalysis} humanizedAudioAnalysis={humanizedAudioAnalysis} selectedPreset={selectedPreset} producerObservations={producerObservations} onProducerObservationsChange={handleProducerObservationsChange} producerRevisionProgress={producerRevisionProgress} onProducerRevisionProgressChange={handleProducerRevisionProgressChange} producerBeforeAfterVerifications={producerBeforeAfterVerifications} onProducerBeforeAfterVerificationChange={handleProducerBeforeAfterVerificationChange} originalAudioUrl={draftAudioUrl} revisedAudioUrl={humanizedAudioUrl} />}
           </div>
         </div>
